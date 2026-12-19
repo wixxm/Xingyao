@@ -1,8 +1,15 @@
-# 星钥 · Xingyao 1.3.0
+# 星钥 · Xingyao 1.4.0
 
 Android 离线 TOTP 验证器。支持 Google 身份验证器多页迁移、原始 otpauth 二维码、本机图片识别、手动添加和 Aegis 格式加密备份。没有网络权限。支持 Android 8.0 及以上。
 
 [使用与升级指南](Guide.md) · [验证记录](Checks.md)
+
+## 1.4.0 更新
+
+- 首页改用带细分隔线的紧凑列表。服务名与账号放在同一个标签，支持两行显示。亮色与深色主题分别使用深蓝和浅蓝数字，扇形显示剩余时间。
+- 固定顶栏和搜索框，星轨图标缩至 25dp。搜索直接筛选已有行，返回时恢复位置，锁定时清理筛选状态。
+- 加入按钮按压、页面进退、菜单展开与收起、新验证码轻移等动效。先切换数字再播放过渡。页面销毁与锁定无需等待动画。
+- 无新增权限，保险库格式、TOTP 计算和备份密码保持不变。
 
 ## 1.3.0 更新
 
@@ -34,7 +41,7 @@ export PASSFILE="$PWD/signing/pass"
 sh Xingyao/build.sh
 ```
 
-脚本核对依赖 SHA-256，用 aapt2、javac、D8、zipalign 和 apksigner 生成 `Xingyao-1.3.0.apk`。签名不同的包不能直接覆盖安装。任何换包操作前请先验证加密备份。无网络权限，无远程服务。扫码使用 ZXing Core 3.5.3，密码派生使用 Will Glozer 的 com.lambdaworks scrypt 1.4.0 的纯 Java 入口，APK 不含 native 库。许可见 `assets/`。
+脚本核对依赖 SHA-256，用 aapt2、javac、D8、zipalign 和 apksigner 生成 `Xingyao-1.4.0.apk`。签名不同的包不能直接覆盖安装。任何换包操作前请先验证加密备份。无网络权限，无远程服务。扫码使用 ZXing Core 3.5.3，密码派生使用 Will Glozer 的 com.lambdaworks scrypt 1.4.0 的纯 Java 入口，APK 不含 native 库。许可见 `assets/`。
 
 ## 运行核心测试
 

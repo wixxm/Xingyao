@@ -103,9 +103,10 @@ public class Main extends Activity {
     void palette(){
         mode=getSharedPreferences("ui",0).getInt("mode",0);
         dark=mode==2||mode==0&&(getResources().getConfiguration().uiMode&48)==32;
-        BG=dark?0xff091421:0xfff1f6f7;PANEL=dark?0xff132537:0xffffffff;SOFT=dark?0xff20394e:0xffe0ebee;
+        BG=dark?0xff091421:0xfff6f9fc;PANEL=dark?0xff132537:0xffffffff;SOFT=dark?0xff20394e:0xffe0ebee;
         MINT=dark?0xff68e5c4:0xff006b5c;WHITE=dark?0xfff2f8fb:0xff102b39;MUTED=dark?0xffa4bbcb:0xff516b77;
         AMBER=dark?0xffffcd88:0xff925107;RED=dark?0xffffa5a5:0xffab3144;
+        blue=dark?0xff87c6ff:0xff135ac6;rule=dark?0xff24394c:0xffdbe4ed;
         root.setBackgroundColor(BG);scroll.setBackgroundColor(BG);
         Window w=getWindow();w.setStatusBarColor(BG);w.setNavigationBarColor(BG);
         int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
@@ -113,7 +114,7 @@ public class Main extends Activity {
         if(Build.VERSION.SDK_INT>=30&&w.getInsetsController()!=null){int f=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;w.getInsetsController().setSystemBarsAppearance(dark?0:f,f);}
     }
     void appearance(int m){getSharedPreferences("ui",0).edit().putInt("mode",m).apply();palette();if(vault==null)login();else settings("");}
-    void action(View v,String desc,Runnable fn){v.setContentDescription(desc);v.setFocusable(true);v.setFilterTouchesWhenObscured(true);v.setOnClickListener(x->{if(!working)fn.run();});}
+    void action(View v,String desc,Runnable fn){Motion.press(v,.94f);v.setContentDescription(desc);v.setFocusable(true);v.setFilterTouchesWhenObscured(true);v.setOnClickListener(x->{if(!working)fn.run();});}
     Art icon(LinearLayout bar,String type,String desc,Runnable fn){
         Art i=new Art(this,type,WHITE);bar.addView(i,dp(46),dp(46));action(i,desc,fn);i.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x337697aa),null,bg(SOFT,24)));return i;
     }
@@ -149,33 +150,73 @@ public class Main extends Activity {
         Runnable refresh=()->{boolean on=guard.isChecked();warning.setTextColor(on?MUTED:AMBER);warning.setText(on?"已阻止截屏和录屏，适用于验证码和扫码页面。":"允许截屏和录屏。验证码和扫码画面可能被保存或共享，用完建议重新开启。");
             guard.setTrackTintList(android.content.res.ColorStateList.valueOf(on?MINT:MUTED));guard.setThumbTintList(android.content.res.ColorStateList.valueOf(PANEL));};refresh.run();
         guard.setOnCheckedChangeListener((v,on)->{getSharedPreferences("ui",0).edit().putBoolean("protect_screen",on).apply();LocalImage.apply(this);refresh.run();});
-        button(page,"备份与恢复",false,this::backups);text(page,"星钥  1.3.0    ·    仅本地存储",13,MUTED,24).setGravity(Gravity.CENTER);
+        button(page,"备份与恢复",false,this::backups);text(page,"星钥  1.4.0    ·    仅本地存储",13,MUTED,24).setGravity(Gravity.CENTER);
     }
+    FrameLayout closing;
     void showPlus(){
-        fab=new Art(this,"plus",BG);fab.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x33ffffff),bg(MINT,21),null));fab.setElevation(dp(5));
-        FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(62),dp(62),Gravity.BOTTOM|Gravity.END);p.setMargins(0,0,dp(22),dp(22));
-        root.addView(fab,p);if(splash!=null)splash.bringToFront();action(fab,"添加账号",this::menu);
+        fab=new Art(this,"plus",dark?0xff081722:0xffffffff);
+        fab.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x38ffffff),bg(blue,19),null));
+        fab.setElevation(dp(5));
+        FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(56),dp(56),Gravity.BOTTOM|Gravity.END);
+        p.setMargins(0,0,dp(19),dp(20));root.addView(fab,p);
+        if(splash!=null){splash.setElevation(dp(12));splash.bringToFront();}
+        action(fab,"添加账号",()->{if(overlay!=null)closeMenu();else menu();});
+        if(!returning&&splash==null)Motion.enter(fab,0,dp(11),45,210);
     }
-    void closeMenu(){if(overlay!=null){root.removeView(overlay);overlay=null;scroll.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);if(fab!=null)fab.setVisibility(View.VISIBLE);}}
+    void discardClosing(){
+        if(closing!=null){FrameLayout old=closing;closing=null;old.animate().cancel();root.removeView(old);}
+    }
+    void closeMenu(){dismissMenu(true);}
+    void dismissMenu(boolean animate){
+        discardClosing();if(overlay==null)return;
+        FrameLayout old=overlay;overlay=null;
+        scroll.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        if(header!=null)header.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        if(fab!=null){fab.setContentDescription("添加账号");Motion.rotate(fab,0);}
+        if(!animate||!Motion.enabled()){root.removeView(old);return;}
+        closing=old;old.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        old.setOnTouchListener((v,e)->true);
+        View tray=old.getChildAt(0);tray.animate().cancel();
+        tray.animate().translationY(dp(24)).scaleX(.97f).scaleY(.95f).setStartDelay(0).setDuration(125).setInterpolator(Motion.IN).start();
+        old.animate().cancel();old.animate().alpha(0).setStartDelay(0).setDuration(130).setInterpolator(Motion.IN)
+           .withEndAction(()->{if(closing==old){root.removeView(old);closing=null;}}).start();
+    }
     void option(LinearLayout sheet,String symbol,String title,String subtitle,Runnable fn){
-        LinearLayout row=column(sheet,9,false);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(11),dp(10),dp(11));
-        Art img=new Art(this,symbol,MINT);img.setBackground(bg(SOFT,14));row.addView(img,dp(46),dp(46));
-        LinearLayout line=column(row,0,false);line.setPadding(dp(14),0,0,0);text(line,title,17,WHITE,0).setTypeface(Typeface.DEFAULT_BOLD);text(line,subtitle,13,MUTED,5);
-        action(row,title,()->{closeMenu();fn.run();});row.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x33678999),null,bg(SOFT,14)));
+        LinearLayout row=column(sheet,3,false);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10),dp(10),dp(10),dp(10));
+        Art img=new Art(this,symbol,blue);img.setBackground(bg(dark?0xff213b55:0xffeef4ff,15));row.addView(img,dp(42),dp(42));
+        LinearLayout line=column(row,0,false);line.setPadding(dp(12),0,0,0);
+        text(line,title,16,WHITE,0).setTypeface(Typeface.create("sans-serif-medium",0));text(line,subtitle,13,MUTED,4);
+        FrameLayout owner=overlay;
+        action(row,title,()->{if(owner==overlay){dismissMenu(false);fn.run();}});
+        row.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x22678999),null,bg(SOFT,14)));
+        Motion.enter(row,0,dp(8),sheet.getChildCount()*18,175);
     }
     void menu(){
-        if(!home||overlay!=null)return;
+        if(!home||overlay!=null||working)return;
+        discardClosing();
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(scroll.getWindowToken(),0);
-        scroll.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);fab.setVisibility(View.GONE);
-        overlay=new FrameLayout(this);root.addView(overlay,-1,-1);overlay.setBackgroundColor(0x85041321);overlay.setOnClickListener(v->closeMenu());
-        ScrollView tray=new ScrollView(this);tray.setBackground(bg(PANEL,28));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);p.setMargins(dp(12),dp(10),dp(12),dp(12));overlay.addView(tray,p);
-        LinearLayout sheet=new LinearLayout(this);sheet.setOrientation(LinearLayout.VERTICAL);sheet.setPadding(dp(13),dp(19),dp(13),dp(12));sheet.setClickable(true);tray.addView(sheet);
-        text(sheet,"  添加账号",21,WHITE,0);
-        option(sheet,"scan","扫码导入","Google 迁移码或单个验证器二维码",this::scan);
-        option(sheet,"photo","从图片识别","选择本机图片，识别后请删除原图",this::pickImage);
+        if(searchBox!=null)searchBox.clearFocus();
+        scroll.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        header.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        overlay=new FrameLayout(this);root.addView(overlay,-1,-1);overlay.setBackgroundColor(dark?0x9904111e:0x640d233d);
+        overlay.setOnClickListener(v->{if(overlay==v)closeMenu();});
+        fab.bringToFront();fab.setContentDescription("关闭添加菜单");Motion.rotate(fab,45);
+        ScrollView tray=new ScrollView(this);tray.setBackground(bg(PANEL,26));tray.setElevation(dp(3));
+        FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM|Gravity.END);
+        p.setMargins(dp(15),dp(10),dp(15),dp(88));overlay.addView(tray,p);
+        LinearLayout sheet=new LinearLayout(this);sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(dp(10),dp(11),dp(10),dp(12));sheet.setClickable(true);tray.addView(sheet);
+        text(sheet,"  添加账号",19,WHITE,5);
+        option(sheet,"scan","扫码导入","扫描验证器或 Google 迁移码",this::scan);
+        option(sheet,"photo","从图片识别","仅在本机读取所选图片",this::pickImage);
         option(sheet,"edit","手动添加","输入账号和设置密钥",this::manual);
         option(sheet,"file","从备份导入","验证并合并星钥加密文件",this::pick);
-        button(sheet,"取消",false,this::closeMenu);tray.setTranslationY(dp(60));tray.animate().translationY(0).setDuration(180).start();
+        if(Motion.enabled()){
+            overlay.setAlpha(0);overlay.animate().alpha(1).setDuration(155).start();
+            tray.setTranslationY(dp(26));tray.setScaleX(.94f);tray.setScaleY(.92f);
+            tray.animate().translationY(0).scaleX(1).scaleY(1).setDuration(230).setInterpolator(Motion.OUT).start();
+        }
     }
     void pickImage(){launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").putExtra(Intent.EXTRA_LOCAL_ONLY,true),IMAGE);}
     void importImage(Uri uri){
@@ -195,8 +236,14 @@ public class Main extends Activity {
     }
     void scan(){launch(new Intent(this,Scan.class),SCAN);}
 
-    final ArrayList<Runnable> ticks=new ArrayList<>();
-    final Runnable tick=new Runnable(){public void run(){for(Runnable r:ticks)r.run();handler.postDelayed(this,1010-System.currentTimeMillis()%1000);}};
+    final Runnable tick=new Runnable(){
+        public void run(){
+            if(!home||away||rows.isEmpty())return;
+            long now=System.currentTimeMillis();
+            for(CodeRow row:rows)if(row.getVisibility()==View.VISIBLE)row.update(now,true);
+            handler.postDelayed(this,1006-System.currentTimeMillis()%1000);
+        }
+    };
     final Runnable timeout=()->{if(away)lock();};
     final BroadcastReceiver screen=new BroadcastReceiver(){public void onReceive(Context c,Intent i){ lock(); }};
     int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
@@ -215,7 +262,7 @@ public class Main extends Activity {
     TextView button(LinearLayout b,String s,boolean main,Runnable fn){
         TextView t=text(b,s,16,main?BG:WHITE,12);t.setGravity(Gravity.CENTER);t.setTypeface(Typeface.DEFAULT_BOLD);t.setMinHeight(dp(54));t.setPadding(dp(10),dp(10),dp(10),dp(10));
         t.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x33ffffff),bg(main?MINT:SOFT,16),null));
-        t.setOnClickListener(v->{if(!working)fn.run();});t.setFocusable(true);t.setFilterTouchesWhenObscured(true);return t;
+        Motion.press(t,.977f);t.setOnClickListener(v->{if(!working)fn.run();});t.setFocusable(true);t.setFilterTouchesWhenObscured(true);return t;
     }
     void pair(LinearLayout b,String a,Runnable x,String z,Runnable y){
         LinearLayout row=column(b,0,false);row.setOrientation(LinearLayout.HORIZONTAL);
@@ -233,16 +280,29 @@ public class Main extends Activity {
     }
     void begin(String title,String note){begin(title,note,false);}
     void begin(String title,String note,boolean main){
-        closeMenu();if(fab!=null){root.removeView(fab);fab=null;}
-        quick.cancel();handler.removeCallbacks(tick);ticks.clear();home=false;status=null;
+        if(home&&searchBox!=null&&!main&&vault!=null){previousY=scroll.getScrollY();previousFilter=searchBox.getText().toString();}
+        dismissMenu(false);if(fab!=null){fab.animate().cancel();root.removeView(fab);fab=null;}
+        if(header!=null){shell.removeView(header);header=null;}
+        if(page!=null)page.animate().cancel();
+        searchBox=null;accountList=null;emptyResult=null;clearSearch=null;rows.clear();
+        if(vault==null){previousFilter="";previousY=0;}
+        scroll.setBackgroundColor(main&&!dark?0xffffffff:BG);
+        quick.cancel();handler.removeCallbacks(tick);home=false;status=null;
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(scroll.getWindowToken(),0);
         scroll.removeAllViews();page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         page.setPadding(dp(20),dp(14),dp(20),dp(34));scroll.addView(page);scroll.scrollTo(0,0);
-        LinearLayout bar=column(page,0,false);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);
-        if(vault!=null&&!main)icon(bar,"back","返回验证码",()->dashboard(""));
-        else {ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.star);bar.addView(logo,dp(36),dp(36));}
-        TextView brand=text(bar,"  星钥",20,WHITE,0);brand.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        if(main){
+            header=new LinearLayout(this);header.setOrientation(LinearLayout.VERTICAL);
+            header.setPadding(dp(16),dp(5),dp(16),dp(9));header.setBackgroundColor(dark?BG:0xffffffff);
+            header.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+            shell.addView(header,0,new LinearLayout.LayoutParams(-1,-2));
+        }
+        LinearLayout bar=column(main?header:page,0,false);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);
+        if(main)bar.setPadding(dp(4),0,0,0);
+        if(vault!=null&&!main)icon(bar,"back","返回验证码",this::returnHome);
+        else {ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.star);bar.addView(logo,dp(25),dp(25));}
+        TextView brand=text(bar,"  星钥",18,WHITE,0);brand.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         if(vault!=null){
             if(main){
                 boolean pending=!vault.items.isEmpty()&&!getSharedPreferences("backup",0).contains("when");
@@ -253,7 +313,10 @@ public class Main extends Activity {
             }
             if(!access.automatic())icon(bar,"lock","锁定",this::lock);
         }else if(!title.equals("恢复保险库"))icon(bar,dark?"sun":"moon",dark?"切换白天":"切换深色",()->appearance(dark?1:2));
-        if(!title.isEmpty())text(page,title,27,WHITE,21);if(!note.isEmpty())text(page,note,15,MUTED,10);
+        if(vault!=null&&!away&&splash==null){
+            Motion.enter(page,main?(returning?-dp(12):0):dp(18),main&&!returning?dp(8):0,0,185);
+        }
+        if(!title.isEmpty())text(page,title,25,WHITE,17);if(!note.isEmpty())text(page,note,15,MUTED,10);
     }
     void message(String s){if(status!=null){status.setText(s);status.setVisibility(View.VISIBLE);}else Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     void feedback(){status=text(page,"",14,AMBER,12);status.setVisibility(View.GONE);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);}
@@ -263,7 +326,8 @@ public class Main extends Activity {
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);LocalImage.apply(this);
         access=new DeviceAccess(getSharedPreferences("local_access",0),new DeviceAccess.SystemKeys());
-        quick=new Quick(this);root=new FrameLayout(this);scroll=new ScrollView(this);root.addView(scroll,-1,-1);
+        quick=new Quick(this);root=new FrameLayout(this);shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);
+        root.addView(shell,-1,-1);scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);root.setOnApplyWindowInsetsListener((v,i)->{
             Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.ime()|WindowInsets.Type.displayCutout());v.setPadding(a.left,a.top,a.right,a.bottom);return i;});}
         setContentView(root);palette();store=new AtomicFile(new File(getNoBackupFilesDir(),"vault.json"));
@@ -271,17 +335,17 @@ public class Main extends Activity {
         if(!exists()&&access.automatic())access.requirePassword();
         login();autoPrompt=!access.automatic();intro();
     }
-    @Override protected void onStop(){super.onStop();away=true;
+    @Override protected void onStop(){super.onStop();away=true;handler.removeCallbacks(tick);
         if(request==0||SystemClock.elapsedRealtime()>=until)lock();else handler.postDelayed(timeout,until-SystemClock.elapsedRealtime());
     }
     @Override protected void onStart(){
-        super.onStart();away=false;handler.removeCallbacks(timeout);
+        super.onStart();away=false;handler.removeCallbacks(timeout);if(home){handler.removeCallbacks(tick);tick.run();}
         if(request!=0&&SystemClock.elapsedRealtime()>=until)lock();
         handler.post(this::maybePrompt);
     }
     @Override protected void onResume(){super.onResume();openIfRemembered();}
     @Override protected void onDestroy(){quick.cancel();unregisterReceiver(screen);handler.removeCallbacksAndMessages(null);epoch++;if(vault!=null)vault.erase();super.onDestroy();}
-    @Override public void onBackPressed(){if(working)return;if(quick.busy()){quick.cancel();message("已取消指纹验证");return;}if(overlay!=null){closeMenu();return;}if(vault!=null&&!home)dashboard("");else{lock();finish();}}
+    @Override public void onBackPressed(){if(working)return;if(quick.busy()){quick.cancel();message("已取消指纹验证");return;}if(overlay!=null){closeMenu();return;}if(vault!=null&&!home)returnHome();else{lock();finish();}}
     boolean exists(){File f=store.getBaseFile();return f.exists()||new File(f+".bak").exists();}
     void write(byte[] data) throws Exception {
         FileOutputStream out=store.startWrite();
@@ -336,55 +400,93 @@ public class Main extends Activity {
             });
         });
     }
-    void dashboard(String info){
-        begin("","",true);home=true;page.setPadding(dp(20),dp(12),dp(20),dp(110));showPlus();
-        int count=vault.items.size();
-        if(!info.isEmpty())text(page,info,15,MINT,12);
-        if(count==0){
+    LinearLayout shell,header,accountList;
+    EditText searchBox;
+    TextView emptyResult;
+    int blue,rule;
+    String previousFilter="";
+    int previousY;
+    boolean returning;
+    void dashboard(String info){previousFilter="";previousY=0;dashboard(info,"",0);}
+    void returnHome(){
+        returning=true;
+        dashboard("",previousFilter,previousY);
+        returning=false;
+    }
+    void dashboard(String info,String filter,int position){
+        begin("","",true);home=true;page.setPadding(dp(20),0,dp(20),dp(103));showPlus();
+        if(!info.isEmpty())text(page,info,14,MINT,12);
+        if(vault.items.isEmpty()){
             LinearLayout intro=column(page,22,true);intro.setGravity(Gravity.CENTER_HORIZONTAL);
-            intro.addView(new Art(this,"sky",MINT),dp(122),dp(122));
+            intro.addView(new Art(this,"sky",MINT),dp(104),dp(104));
             text(intro,"添加首个账号",20,WHITE,12).setGravity(Gravity.CENTER);
-            text(intro,"点右下角 ＋ 选择扫码导入，扫描 Google 身份验证器导出的每一张二维码。",15,MUTED,12);
+            text(intro,"点右下角 ＋ 扫描二维码、选择图片或手动添加账号。",15,MUTED,12);
             text(intro,"请保留原账号，直到完成核对。",14,AMBER,14);return;
         }
-        EditText search=count>=4?field("搜索服务或账号",false):null;
-        LinearLayout list=column(page,3,false);
-        if(search!=null)search.addTextChangedListener(new TextWatcher(){
-            public void afterTextChanged(Editable s){cards(list,s.toString());}
+        searchBox=search(filter);
+        accountList=column(page,0,false);
+        emptyResult=text(page,"没有匹配的账号",15,MUTED,28);emptyResult.setGravity(Gravity.CENTER);
+        buildRows();filterRows(filter);
+        searchBox.addTextChangedListener(new TextWatcher(){
+            public void afterTextChanged(Editable s){if(home&&searchBox!=null&&s==searchBox.getText())filterRows(s.toString());}
             public void beforeTextChanged(CharSequence s,int a,int b,int c){}
             public void onTextChanged(CharSequence s,int a,int b,int c){}
         });
-        cards(list,"");
-    }
-    void cards(LinearLayout list,String query){
-        handler.removeCallbacks(tick);ticks.clear();list.removeAllViews();
-        for(Token t:vault.items){
-            if(!(t.issuer+" "+t.name).toLowerCase(Locale.ROOT).contains(query.trim().toLowerCase(Locale.ROOT)))continue;
-            LinearLayout card=column(list,12,true);card.setOnClickListener(v->detail(t));card.setFocusable(true);
-            text(card,t.issuer.isEmpty()?t.name:t.issuer,17,MINT,0).setTypeface(Typeface.DEFAULT_BOLD);
-            if(!t.issuer.isEmpty()&&!t.name.equals(t.issuer))text(card,t.name,14,MUTED,5);
-            LinearLayout row=column(card,10,false);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
-            TextView code=text(row,"",t.digits==8?29:34,MINT,0);code.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);code.setSingleLine();
-            code.setAutoSizeTextTypeUniformWithConfiguration(13,t.digits==8?29:34,1,2);
-            code.setLayoutParams(new LinearLayout.LayoutParams(0,dp(47),1));
-            Art.Timer time=new Art.Timer(this);row.addView(time,dp(42),dp(42));
-            ticks.add(new Runnable(){long last=-1;public void run(){
-                long now=System.currentTimeMillis()/1000;int left=t.period-(int)(now%t.period);
-                if(last!=now/t.period)try{String s=t.code(now);code.setText(s.substring(0,t.digits/2)+" "+s.substring(t.digits/2));last=now/t.period;}catch(Exception e){code.setText("不可用");}
-                time.show(left,t.period,left<=5?AMBER:MINT);code.setTextColor(left<=5?AMBER:WHITE);
-            }});
+        if(position>0){
+            page.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
+                public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob){
+                    v.removeOnLayoutChangeListener(this);
+                    if(page==v&&filter.contentEquals(searchBox.getText()))scroll.scrollTo(0,position);
+                }
+            });
         }
-        if(ticks.isEmpty())text(list,"没有匹配的账号",15,MUTED,22);else tick.run();
+    }
+    View clearSearch;
+    EditText search(String filter){
+        LinearLayout box=column(header,7,false);box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);box.setBackground(bg(dark?0xff162b3d:0xffedf2f8,26));
+        box.setPadding(dp(5),0,dp(3),0);box.setMinimumHeight(dp(48));
+        box.addView(new Art(this,"search",MUTED),dp(40),dp(40));
+        EditText input=new EditText(this);input.setBackground(null);input.setPadding(0,dp(8),0,dp(8));
+        input.setSingleLine();input.setHint("搜索服务或账号");input.setHintTextColor(MUTED);input.setTextColor(WHITE);
+        input.setTextSize(16);input.setText(filter);input.setSelection(filter.length());input.setSaveEnabled(false);
+        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING|EditorInfo.IME_FLAG_NO_EXTRACT_UI|EditorInfo.IME_ACTION_SEARCH);
+        input.setOnEditorActionListener((v,id,e)->{if(id!=EditorInfo.IME_ACTION_SEARCH)return false;
+            ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);v.clearFocus();return true;});
+        box.addView(input,new LinearLayout.LayoutParams(0,-2,1));
+        clearSearch=icon(box,"clear","清除搜索",()->{input.setText("");input.requestFocus();});
+        return input;
+    }
+    final ArrayList<CodeRow> rows=new ArrayList<>();
+    void filterRows(String filter){
+        String q=filter.trim().toLowerCase(Locale.ROOT);
+        clearSearch.setVisibility(filter.isEmpty()?View.GONE:View.VISIBLE);
+        scroll.scrollTo(0,0);int matches=0;
+        for(CodeRow row:rows){
+            boolean visible=row.key.contains(q);
+            row.setVisibility(visible?View.VISIBLE:View.GONE);
+            if(visible){row.separator.setVisibility(matches++==0?View.GONE:View.VISIBLE);row.update(System.currentTimeMillis(),false);}
+        }
+        emptyResult.setVisibility(matches==0?View.VISIBLE:View.GONE);
+    }
+    void buildRows(){
+        for(Token item:vault.items){
+            CodeRow row=new CodeRow(this,item);rows.add(row);accountList.addView(row,-1,-2);
+            row.setOnClickListener(v->{if(!working&&home&&overlay==null&&row.getParent()==accountList)detail(item);});
+        }
+        handler.removeCallbacks(tick);handler.postDelayed(tick,1006-System.currentTimeMillis()%1000);
     }
     void detail(Token t){
         begin(t.issuer.isEmpty()?"账号详情":t.issuer,t.name);
         text(page,"TOTP   /   "+t.algo+"   /   "+t.digits+" 位   /   "+t.period+" 秒",15,MINT,22);
         text(page,"建议开启手机的自动日期与时间。如果验证码不一致，请先检查系统时间和账号。",15,MUTED,16);
-        button(page,"返回验证码",true,()->dashboard(""));
+        button(page,"返回验证码",true,this::returnHome);
         button(page,"移除此账号",false,()->{
             begin("确认移除？",t.issuer+"  "+t.name);
             text(page,"这只会删除本机的密钥，不会关闭网站的两步验证。请先确认你还有其他登录方式。",16,AMBER,20);
-            button(page,"保留账号",true,()->dashboard(""));
+            button(page,"保留账号",true,this::returnHome);
             button(page,"确认从本机移除",false,()->{ArrayList<Token> next=new ArrayList<>(vault.items);next.remove(t);if(commit(next)){Arrays.fill(t.key,(byte)0);dashboard("已移除，请更新备份。");}}).setTextColor(RED);
         }).setTextColor(RED);
     }

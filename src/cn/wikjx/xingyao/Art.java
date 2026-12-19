@@ -1,8 +1,6 @@
 package cn.wikjx.xingyao;
 import android.graphics.*;
 import android.view.View;
-import android.widget.TextView;
-import android.view.Gravity;
 
 final class Art extends View {
     final Main a;final String what;final int color;
@@ -21,6 +19,8 @@ final class Art extends View {
                 p.setStrokeWidth(.65f);p.setAlpha(65);c.drawCircle(0,0,43,p);c.drawCircle(0,0,32,p);
                 c.rotate(-29);c.drawOval(-54,-22,54,22,p);c.rotate(29);p.setStyle(Paint.Style.FILL);p.setAlpha(255);
                 c.drawCircle(35,-25,2,p);c.drawCircle(-27,17,2.6f,p);sparkle(c,0,0,32);sparkle(c,28,22,7);p.setColor(a.AMBER);sparkle(c,-30,-28,8);break;
+            case "search":c.drawCircle(-2,-2,7,p);line(c,3,3,9,9);break;
+            case "clear":line(c,-6,-6,6,6);line(c,6,-6,-6,6);break;
             case "plus":p.setStrokeWidth(2.4f);line(c,-9,0,9,0);line(c,0,-9,0,9);break;
             case "lock":c.drawRoundRect(-8,-2,8,10,3,3,p);c.drawArc(-5,-11,5,4,180,180,false,p);line(c,0,3,0,5);break;
             case "back":line(c,-8,0,0,-8);line(c,-8,0,0,8);line(c,-8,0,10,0);break;
@@ -45,11 +45,5 @@ final class Art extends View {
                 for(int i=0;i<3;i++){float r=4+i*3.4f;c.drawArc(-r,-r,r,r,184,170,false,p);}
                 for(int i=-2;i<=2;i++){Path path=new Path();float x=i*3.5f;path.moveTo(x,1);path.quadTo(x,6,x-2,11-Math.abs(i)*1.6f);c.drawPath(path,p);}break;
         }
-    }
-    static final class Timer extends TextView {
-        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);float fraction;
-        Timer(Main a){super(a);setGravity(Gravity.CENTER);setTextSize(13);setTypeface(Typeface.DEFAULT_BOLD);setIncludeFontPadding(false);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeWidth(a.dp(3));}
-        void show(int left,int period,int tint){fraction=left/(float)period;setTextColor(tint);setText(left>99?"…":Integer.toString(left));setContentDescription("剩余 "+left+" 秒");invalidate();}
-        @Override protected void onDraw(Canvas c){float d=getWidth()/2f,r=d-p.getStrokeWidth();p.setColor(getCurrentTextColor());p.setAlpha(42);c.drawCircle(d,d,r,p);p.setAlpha(255);c.drawArc(d-r,d-r,d+r,d+r,-90,360*fraction,false,p);super.onDraw(c);}
     }
 }

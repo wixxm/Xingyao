@@ -20,8 +20,8 @@ if [ -n "${TESTDIR:-}" ]; then cp "$OUT/app.jar" "$TESTDIR/app.jar"; cp "$OUT/ap
 java -XX:TieredStopAtLevel=1 -Xmx900m -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib "$PLATFORM" --output "$OUT/dex" "$OUT/app.jar" "$OUT/zxing.jar" "$OUT/scrypt.jar"
 (cd "$OUT/dex" && zip -q ../app.apk classes*.dex)
 "$BT/zipalign" -f 4 "$OUT/app.apk" "$OUT/aligned.apk"
-"$BT/apksigner" sign --ks "${KEYSTORE:?provide KEYSTORE}" --ks-pass "file:${PASSFILE:?provide PASSFILE}" --out "$BASE/Xingyao-1.3.0.apk" "$OUT/aligned.apk"
-APK=$BASE/Xingyao-1.3.0.apk
+"$BT/apksigner" sign --ks "${KEYSTORE:?provide KEYSTORE}" --ks-pass "file:${PASSFILE:?provide PASSFILE}" --out "$BASE/Xingyao-1.4.0.apk" "$OUT/aligned.apk"
+APK=$BASE/Xingyao-1.4.0.apk
 "$BT/zipalign" -c 4 "$APK"
 unzip -t "$APK" >/dev/null
 "$BT/aapt2" dump badging "$APK" > "$OUT/meta"

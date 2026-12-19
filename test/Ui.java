@@ -31,11 +31,36 @@ public class Ui {
   a.onActivityResult(Main.SCAN,-1,new Intent().putExtra("qr",Check.migration(2)));click("保存 2 个新账号");assertEquals(2,a.vault.items.size());
   assertEquals(1,a.scanned.size());click("继续扫码");a.onActivityResult(Main.SCAN,-1,new Intent().putExtra("qr",Check.migration(2)));click("完成核对");assertEquals(2,a.vault.items.size());assertEquals(1,a.scanned.size());
   click("返回验证码");click("备份与恢复，待备份");click("返回验证码");
+  assertEquals(2,a.rows.size());assertSame(a.shell,a.header.getParent());
+  CodeRow first=a.rows.get(0),second=a.rows.get(1);
+  assertEquals("示例: user0@example.org",first.label.getText().toString());
+  first.update(59000L,false);assertEquals("9428 7082",first.digits.getText().toString());
+  assertEquals(1,first.dial.remaining);assertEquals(a.AMBER,first.digits.getCurrentTextColor());
+  first.update(60000L,true);assertEquals(30,first.dial.remaining);assertEquals(a.blue,first.digits.getCurrentTextColor());
+  assertEquals(first.token.code(60),first.digits.getText().toString().replace(" ",""));
+  assertTrue(second.digits.getText().toString().matches("[0-9]{3} [0-9]{3}"));
+  a.searchBox.setText("USER1");assertEquals(View.GONE,first.getVisibility());assertEquals(View.VISIBLE,second.getVisibility());
+  second.performClick();assertFalse(a.home);click("返回验证码");assertEquals("USER1",a.searchBox.getText().toString());
+  a.searchBox.setText("missing");assertEquals(View.VISIBLE,a.emptyResult.getVisibility());click("清除搜索");
+  assertEquals(View.GONE,a.emptyResult.getVisibility());assertEquals(2,a.rows.size());
+  for(int i=0;i<3;i++){click("添加账号");assertNotNull(a.overlay);click("关闭添加菜单");assertNull(a.overlay);}
   a.detail(a.vault.items.get(0));click("返回验证码");
   for(int i=0;i<a.page.getChildCount();i++)if(a.page.getChildAt(i) instanceof TextView){
    String label=((TextView)a.page.getChildAt(i)).getText().toString();
    assertFalse(label.contains("我的验证码")||label.contains("个账号"));
   }
+  // Synthetic long list only in memory. The persisted vault still has two items.
+  for(int j=0;j<12;j++)a.vault.items.add(new Token("Demo","entry-"+j,Vault.rand(20),"SHA1",8,30));
+  a.dashboard("");int width=a.dp(320),height=a.dp(560);
+  for(int pass=0;pass<2;pass++){
+   a.shell.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
+   a.shell.layout(0,0,width,height);
+   CodeRow sample=a.rows.get(0);assertTrue(sample.digits.getWidth()>0);assertEquals(1,sample.digits.getLineCount());
+   assertEquals(9,sample.digits.getLayout().getLineEnd(0));assertEquals(0,sample.digits.getLayout().getEllipsisCount(0));
+   if(pass==0){a.scroll.scrollTo(0,a.dp(220));assertEquals(a.dp(220),a.scroll.getScrollY());a.rows.get(4).performClick();click("返回验证码");}
+   else assertEquals(a.dp(220),a.scroll.getScrollY());
+  }
+  a.vault.items.subList(2,14).clear();a.dashboard("");
   class MemoryKeys implements DeviceAccess.Keys {
    javax.crypto.SecretKey key;
    public javax.crypto.SecretKey create(){return key=new javax.crypto.spec.SecretKeySpec(Vault.rand(32),"AES");}
