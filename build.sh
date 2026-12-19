@@ -20,15 +20,34 @@ if [ -n "${TESTDIR:-}" ]; then cp "$OUT/app.jar" "$TESTDIR/app.jar"; cp "$OUT/ap
 java -XX:TieredStopAtLevel=1 -Xmx900m -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib "$PLATFORM" --output "$OUT/dex" "$OUT/app.jar" "$OUT/zxing.jar" "$OUT/scrypt.jar"
 (cd "$OUT/dex" && zip -q ../app.apk classes*.dex)
 "$BT/zipalign" -f 4 "$OUT/app.apk" "$OUT/aligned.apk"
-"$BT/apksigner" sign --ks "${KEYSTORE:?provide KEYSTORE}" --ks-pass "file:${PASSFILE:?provide PASSFILE}" --out "$BASE/Xingyao-1.4.0.apk" "$OUT/aligned.apk"
-APK=$BASE/Xingyao-1.4.0.apk
+VERSION=$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("AndroidManifest.xml").getroot().attrib["{http://schemas.android.com/apk/res/android}versionName"])')
+case "$VERSION" in ''|*[!0-9.]*) echo 'Invalid version' >&2; exit 1;; esac
+case "${1:-}" in
+  --unsigned)
+    APK=${DEST:-$BASE}/Xingyao-$VERSION-unsigned.apk
+    cp "$OUT/aligned.apk" "$APK" ;;
+  '')
+    APK=${DEST:-$BASE}/Xingyao-$VERSION.apk
+    "$BT/apksigner" sign --ks "${KEYSTORE:?provide KEYSTORE}" --ks-pass "file:${PASSFILE:?provide PASSFILE}" --out "$APK" "$OUT/aligned.apk" ;;
+  *) echo 'Usage: sh build.sh [--unsigned]' >&2; exit 1 ;;
+esac
 "$BT/zipalign" -c 4 "$APK"
 unzip -t "$APK" >/dev/null
 "$BT/aapt2" dump badging "$APK" > "$OUT/meta"
-rg "^package: name='cn.wikjx.xingyao'" "$OUT/meta"
-rg "^launchable-activity: name='cn.wikjx.xingyao.Main'" "$OUT/meta"
+python3 - "$OUT/meta" "$VERSION" <<'PY'
+import sys
+meta=open(sys.argv[1]).read()
+assert "package: name='cn.wikjx.xingyao'" in meta and "versionName='%s'" % sys.argv[2] in meta
+assert "launchable-activity: name='cn.wikjx.xingyao.Main'" in meta
+assert 'android.permission.INTERNET' not in meta
+print(meta.splitlines()[0])
+PY
 "$BT/aapt2" dump permissions "$APK"
-"$BT/apksigner" verify --verbose --print-certs "$APK"
+if [ "${1:-}" = --unsigned ]; then
+  echo 'STATUS=UNSIGNED FOR LOCAL SIGNING'
+else
+  "$BT/apksigner" verify --verbose --print-certs "$APK"
+  echo 'STATUS=VERIFIED'
+fi
 sha256sum "$APK"
 wc -c "$APK"
-echo 'STATUS=VERIFIED'
