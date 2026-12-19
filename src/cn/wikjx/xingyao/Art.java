@@ -24,6 +24,15 @@ final class Art extends View {
             case "plus":p.setStrokeWidth(2.4f);line(c,-9,0,9,0);line(c,0,-9,0,9);break;
             case "lock":c.drawRoundRect(-8,-2,8,10,3,3,p);c.drawArc(-5,-11,5,4,180,180,false,p);line(c,0,3,0,5);break;
             case "back":line(c,-8,0,0,-8);line(c,-8,0,0,8);line(c,-8,0,10,0);break;
+            case "unsaved":
+            case "backup":
+                c.drawRoundRect(-9,-6,9,10,3,3,p);c.drawRoundRect(-11,-10,11,-6,1.8f,1.8f,p);
+                line(c,0,6,0,-2);line(c,0,-2,-3,1);line(c,0,-2,3,1);
+                if(what.equals("unsaved")){
+                    p.setStyle(Paint.Style.FILL);p.setColor(a.BG);c.drawCircle(10,-9,5,p);
+                    p.setColor(a.AMBER);c.drawCircle(10,-9,3.5f,p);
+                }
+                break;
             case "settings":
                 for(int i=0;i<3;i++){int y=(i-1)*7,x=i==1?4:-4;line(c,-10,y,x-3,y);line(c,x+3,y,10,y);c.drawCircle(x,y,2.5f,p);}break;
             case "scan":for(int i=0;i<4;i++){line(c,-9,-4,-9,-9);line(c,-9,-9,-4,-9);c.rotate(90);}line(c,-7,0,7,0);break;

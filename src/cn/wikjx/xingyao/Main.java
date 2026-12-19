@@ -24,7 +24,82 @@ public class Main extends Activity {
     AtomicFile store; Vault vault; LinearLayout page; ScrollView scroll; TextView status;
     boolean home, away, working; int epoch, request; long until;
         FrameLayout root,overlay;View fab,splash;Quick quick;int mode;boolean dark, autoPrompt;
-    String here="";
+    DeviceAccess access;
+    void passwordSetting(){
+        LinearLayout card=column(page,16,true);
+        boolean on=!access.automatic();
+        Switch toggle=new Switch(this);
+        toggle.setText("使用密码");toggle.setTextColor(WHITE);toggle.setTextSize(18);
+        toggle.setTypeface(Typeface.DEFAULT_BOLD);toggle.setMinHeight(dp(48));
+        toggle.setFilterTouchesWhenObscured(true);toggle.setChecked(on);
+        toggle.setTrackTintList(android.content.res.ColorStateList.valueOf(on?MINT:MUTED));
+        toggle.setThumbTintList(android.content.res.ColorStateList.valueOf(PANEL));
+        add(card,toggle,0);
+        text(card,on?"打开星钥时验证主密码或指纹。":"打开星钥时直接显示验证码，指纹验证已暂停。备份仍需主密码。",14,on?MUTED:AMBER,4);
+        toggle.setOnCheckedChangeListener((v,checked)->{
+            if(checked==on)return;
+            toggle.setChecked(on);
+            if(working)return;
+            quick.cancel();
+            changeProtection(on);
+        });
+    }
+    void changeProtection(boolean disable){
+        begin(disable?"关闭密码保护？":"开启密码保护","");
+        text(page,disable?"任何能打开这部手机的人都能查看验证码。指纹验证将暂停，备份仍使用原主密码。":"请确认你还记得原主密码。开启后，打开星钥时需要主密码或已启用的指纹验证。",15,disable?AMBER:MUTED,14);
+        EditText confirm=field("输入原主密码",true);feedback();
+        Runnable submit=()->{
+            if(working)return;
+            if(confirm.length()==0){message("请输入原主密码");return;}
+            char[] password=new char[confirm.length()];confirm.getText().getChars(0,password.length,password,0);confirm.setText("");
+            int rev=epoch;working=true;message("正在验证…");
+            IO.execute(()->{
+                Vault temp=null;byte[] contents=null;
+                try{contents=store.readFully();temp=Vault.open(contents,password);}
+                catch(Exception|OutOfMemoryError ignored){}
+                finally{Arrays.fill(password,'\0');}
+                final Vault verified=temp;final byte[] data=contents;
+                runOnUiThread(()->{
+                    try{
+                        if(rev!=epoch||isDestroyed()||isFinishing()||vault==null)return;
+                        working=false;
+                        if(verified==null){message("主密码不正确或保险库不可用，设置未更改");return;}
+                        if(disable)access.allow(verified,data);
+                        else if(!access.requirePassword()){message("无法保存设置，请重试");return;}
+                        settings(disable?"本机已免密，备份仍使用原主密码":"已开启密码保护");
+                    }catch(Exception|OutOfMemoryError e){message("无法使用本机安全密钥，请保留密码保护");}
+                    finally{if(verified!=null)verified.erase();}
+                });
+            });
+        };
+        compact(button(page,disable?"确认关闭":"确认开启",true,submit));
+        compact(button(page,"取消",false,()->settings("")));
+        confirm.setOnEditorActionListener((v,i,e)->{if(i==EditorInfo.IME_ACTION_DONE)submit.run();return true;});
+    }
+    void compact(TextView v){
+        int available=getResources().getConfiguration().screenWidthDp;
+        LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)v.getLayoutParams();
+        lp.width=available>360?dp(Math.min(316,available-64)):-1;
+        lp.gravity=Gravity.CENTER_HORIZONTAL;lp.topMargin=dp(9);v.setLayoutParams(lp);
+        v.setMinHeight(dp(46));v.setTextSize(15);v.setPadding(dp(13),dp(8),dp(13),dp(8));
+    }
+    void openIfRemembered(){
+        if(vault!=null||away||working||isFinishing()||!exists()||!access.automatic())return;
+        int rev=epoch;autoPrompt=false;working=true;
+        begin("","正在打开保险库…");
+        IO.execute(()->{
+            Vault temp=null;
+            try{temp=access.open(store.readFully());}catch(Exception|OutOfMemoryError ignored){}
+            final Vault loaded=temp;
+            runOnUiThread(()->{
+                if(rev!=epoch||isDestroyed()||isFinishing()||away){if(loaded!=null)loaded.erase();return;}
+                working=false;
+                if(loaded==null){access.requirePassword();login();message("本机密钥不可用，已恢复密码保护，请用原主密码解锁。");return;}
+                vault=loaded;dashboard("");
+            });
+        });
+    }
+
     void palette(){
         mode=getSharedPreferences("ui",0).getInt("mode",0);
         dark=mode==2||mode==0&&(getResources().getConfiguration().uiMode&48)==32;
@@ -52,17 +127,20 @@ public class Main extends Activity {
         cover.setOnClickListener(x->finishSplash());handler.postDelayed(()->{if(splash==cover)cover.animate().alpha(0).setDuration(170).withEndAction(this::finishSplash).start();},430);
     }
     void finishSplash(){if(splash!=null){View old=splash;splash=null;root.removeView(old);old.animate().cancel();}maybePrompt();}
-    void maybePrompt(){if(autoPrompt&&splash==null&&hasWindowFocus()&&!away&&vault==null&&quick.enabled()&&exists()&&!working){autoPrompt=false;quick.start(false);}}
+    void maybePrompt(){if(autoPrompt&&splash==null&&hasWindowFocus()&&!away&&vault==null&&!access.automatic()&&quick.enabled()&&exists()&&!working){autoPrompt=false;quick.start(false);}}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus&&quick!=null)maybePrompt();}
     void settings(String info){
         begin("设置","");
         text(page,"外观",16,MUTED,20);LinearLayout choice=column(page,10,false);choice.setOrientation(LinearLayout.HORIZONTAL);
         String[] names={"跟随系统","白天","深色"};
         for(int i=0;i<3;i++){final int j=i;TextView v=button(choice,names[i],i==mode,()->appearance(j));v.setTextSize(14);v.setPadding(0,dp(8),0,dp(8));v.setSelected(mode==i);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);if(i>0)p.leftMargin=dp(6);v.setLayoutParams(p);}
-        LinearLayout b=column(page,22,true);LinearLayout row=column(b,0,false);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
+        passwordSetting();
+        if(!access.automatic()){
+        LinearLayout b=column(page,16,true);LinearLayout row=column(b,0,false);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(new Art(this,"print",MINT),dp(43),dp(43));text(row," 指纹解锁",19,WHITE,0);
         text(b,"仅在本机启用。系统可能使用其他强生物识别方式。恢复备份仍需主密码，请妥善保管。",14,MUTED,9);
         boolean enabled=quick.enabled();button(b,enabled?"关闭指纹解锁":"开启指纹解锁",!enabled,()->{if(enabled)quick.disable();else quick.start(true);});
+        }
         feedback();if(!info.isEmpty())message(info);
         LinearLayout privacy=column(page,16,true);
         Switch guard=new Switch(this);guard.setText("禁止截屏");guard.setTextColor(WHITE);guard.setTextSize(18);guard.setMinHeight(dp(48));guard.setTypeface(Typeface.DEFAULT_BOLD);
@@ -71,12 +149,12 @@ public class Main extends Activity {
         Runnable refresh=()->{boolean on=guard.isChecked();warning.setTextColor(on?MUTED:AMBER);warning.setText(on?"已阻止截屏和录屏，适用于验证码和扫码页面。":"允许截屏和录屏。验证码和扫码画面可能被保存或共享，用完建议重新开启。");
             guard.setTrackTintList(android.content.res.ColorStateList.valueOf(on?MINT:MUTED));guard.setThumbTintList(android.content.res.ColorStateList.valueOf(PANEL));};refresh.run();
         guard.setOnCheckedChangeListener((v,on)->{getSharedPreferences("ui",0).edit().putBoolean("protect_screen",on).apply();LocalImage.apply(this);refresh.run();});
-        button(page,"备份与恢复",false,this::backups);text(page,"星钥  1.2.0    ·    仅本地存储",13,MUTED,24).setGravity(Gravity.CENTER);
+        button(page,"备份与恢复",false,this::backups);text(page,"星钥  1.3.0    ·    仅本地存储",13,MUTED,24).setGravity(Gravity.CENTER);
     }
     void showPlus(){
         fab=new Art(this,"plus",BG);fab.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x33ffffff),bg(MINT,21),null));fab.setElevation(dp(5));
         FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(62),dp(62),Gravity.BOTTOM|Gravity.END);p.setMargins(0,0,dp(22),dp(22));
-        root.addView(fab,p);action(fab,"添加账号",this::menu);
+        root.addView(fab,p);if(splash!=null)splash.bringToFront();action(fab,"添加账号",this::menu);
     }
     void closeMenu(){if(overlay!=null){root.removeView(overlay);overlay=null;scroll.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);if(fab!=null)fab.setVisibility(View.VISIBLE);}}
     void option(LinearLayout sheet,String symbol,String title,String subtitle,Runnable fn){
@@ -151,23 +229,29 @@ public class Main extends Activity {
         t.setSingleLine();t.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS|(secret?InputType.TYPE_TEXT_VARIATION_PASSWORD:0));
         t.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING|EditorInfo.IME_FLAG_NO_EXTRACT_UI|EditorInfo.IME_ACTION_DONE);
         t.setSaveEnabled(false);t.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        t.setFilters(new InputFilter[]{new InputFilter.LengthFilter(secret?2048:256)});return add(page,t,13);
+        t.setFilters(new InputFilter[]{new InputFilter.LengthFilter(secret?2048:256)});add(page,t,13);if(secret)compact(t);return t;
     }
-    void begin(String title,String note){
+    void begin(String title,String note){begin(title,note,false);}
+    void begin(String title,String note,boolean main){
         closeMenu();if(fab!=null){root.removeView(fab);fab=null;}
-        quick.cancel();here=title;handler.removeCallbacks(tick);ticks.clear();home=false;status=null;
+        quick.cancel();handler.removeCallbacks(tick);ticks.clear();home=false;status=null;
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(scroll.getWindowToken(),0);
         scroll.removeAllViews();page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         page.setPadding(dp(20),dp(14),dp(20),dp(34));scroll.addView(page);scroll.scrollTo(0,0);
         LinearLayout bar=column(page,0,false);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);
-        boolean main="我的验证码".equals(title);
         if(vault!=null&&!main)icon(bar,"back","返回验证码",()->dashboard(""));
         else {ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.star);bar.addView(logo,dp(36),dp(36));}
         TextView brand=text(bar,"  星钥",20,WHITE,0);brand.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         if(vault!=null){
-            if(main)icon(bar,"settings","设置",()->settings(""));
-            icon(bar,"lock","锁定",this::lock);
+            if(main){
+                boolean pending=!vault.items.isEmpty()&&!getSharedPreferences("backup",0).contains("when");
+                Art save=icon(bar,pending?"unsaved":"backup","备份与恢复",this::backups);
+                save.setTooltipText(pending?"有变更待备份":"备份与恢复");
+                if(pending)save.setContentDescription("备份与恢复，待备份");
+                icon(bar,"settings","设置",()->settings("")).setTooltipText("设置");
+            }
+            if(!access.automatic())icon(bar,"lock","锁定",this::lock);
         }else if(!title.equals("恢复保险库"))icon(bar,dark?"sun":"moon",dark?"切换白天":"切换深色",()->appearance(dark?1:2));
         if(!title.isEmpty())text(page,title,27,WHITE,21);if(!note.isEmpty())text(page,note,15,MUTED,10);
     }
@@ -178,16 +262,24 @@ public class Main extends Activity {
     }
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);LocalImage.apply(this);
+        access=new DeviceAccess(getSharedPreferences("local_access",0),new DeviceAccess.SystemKeys());
         quick=new Quick(this);root=new FrameLayout(this);scroll=new ScrollView(this);root.addView(scroll,-1,-1);
         if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);root.setOnApplyWindowInsetsListener((v,i)->{
             Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.ime()|WindowInsets.Type.displayCutout());v.setPadding(a.left,a.top,a.right,a.bottom);return i;});}
         setContentView(root);palette();store=new AtomicFile(new File(getNoBackupFilesDir(),"vault.json"));
-        registerReceiver(screen,new IntentFilter(Intent.ACTION_SCREEN_OFF));login();autoPrompt=true;intro();
+        registerReceiver(screen,new IntentFilter(Intent.ACTION_SCREEN_OFF));
+        if(!exists()&&access.automatic())access.requirePassword();
+        login();autoPrompt=!access.automatic();intro();
     }
     @Override protected void onStop(){super.onStop();away=true;
         if(request==0||SystemClock.elapsedRealtime()>=until)lock();else handler.postDelayed(timeout,until-SystemClock.elapsedRealtime());
     }
-    @Override protected void onStart(){super.onStart();away=false;handler.post(this::maybePrompt);handler.removeCallbacks(timeout);if(request!=0&&SystemClock.elapsedRealtime()>=until)lock();}
+    @Override protected void onStart(){
+        super.onStart();away=false;handler.removeCallbacks(timeout);
+        if(request!=0&&SystemClock.elapsedRealtime()>=until)lock();
+        handler.post(this::maybePrompt);
+    }
+    @Override protected void onResume(){super.onResume();openIfRemembered();}
     @Override protected void onDestroy(){quick.cancel();unregisterReceiver(screen);handler.removeCallbacksAndMessages(null);epoch++;if(vault!=null)vault.erase();super.onDestroy();}
     @Override public void onBackPressed(){if(working)return;if(quick.busy()){quick.cancel();message("已取消指纹验证");return;}if(overlay!=null){closeMenu();return;}if(vault!=null&&!home)dashboard("");else{lock();finish();}}
     boolean exists(){File f=store.getBaseFile();return f.exists()||new File(f+".bak").exists();}
@@ -199,14 +291,13 @@ public class Main extends Activity {
     }
     void login(){
         boolean first=!exists();
+        if(!first&&access.automatic()){begin("","");return;}
         boolean bio=!first&&quick.enabled();
         begin(first?"创建离线保险库":"",first?"主密码同时保护本机和备份。请单独妥善保存，忘记后无法找回。":"");
         if(!first){
-            Art art=new Art(this,"sky",MINT);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(114),dp(114));lp.gravity=Gravity.CENTER;lp.topMargin=dp(26);page.addView(art,lp);
-            text(page,"解锁保险库",25,WHITE,14).setGravity(Gravity.CENTER);
-            text(page,"离线保存  ·  仅在本机解密",14,MUTED,10).setGravity(Gravity.CENTER);
-            if(bio)button(page,"指纹解锁",true,()->quick.start(false));
-            else text(page,"解锁后可在右上角设置中开启指纹解锁",14,MINT,20).setGravity(Gravity.CENTER);
+            Art art=new Art(this,"sky",MINT);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(78),dp(78));lp.gravity=Gravity.CENTER;lp.topMargin=dp(16);page.addView(art,lp);
+            text(page,"解锁保险库",21,WHITE,8).setGravity(Gravity.CENTER);
+            if(bio)compact(button(page,"指纹解锁",true,()->quick.start(false)));
         }
         EditText one=field(first?"设置主密码，至少 12 个字符":"输入主密码",true),two=first?field("再输一次主密码",true):null;
         feedback();Runnable go=()->{
@@ -216,9 +307,9 @@ public class Main extends Activity {
             if(one.length()==0){message("请输入主密码");return;}
             if(first)two.setText("");unlock(one,null,first);
         };
-        button(page,first?"创建保险库":"用主密码解锁",!bio,go);(first?two:one).setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_DONE)go.run();return true;});
+        compact(button(page,first?"创建保险库":"用主密码解锁",!bio,go));(first?two:one).setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_DONE)go.run();return true;});
         if(first){button(page,"从星钥加密备份恢复",false,this::pick);text(page,"先在另一台手机打开 Google 身份验证器的“转移账号”，建库后即可扫码。",14,MUTED,20);}
-        else text(page,"卸载或清除数据会删除本机保险库。请保留已验证的加密备份。",14,MUTED,20);
+
     }
     void unlock(EditText input,Uri uri,boolean create){
         quick.cancel();autoPrompt=false;char[] pass=new char[input.length()];input.getText().getChars(0,pass.length,pass,0);input.setText("");
@@ -246,8 +337,8 @@ public class Main extends Activity {
         });
     }
     void dashboard(String info){
-        begin("我的验证码","");home=true;page.setPadding(dp(20),dp(12),dp(20),dp(110));showPlus();
-        int count=vault.items.size();String saved=getSharedPreferences("backup",0).getString("when",null);
+        begin("","",true);home=true;page.setPadding(dp(20),dp(12),dp(20),dp(110));showPlus();
+        int count=vault.items.size();
         if(!info.isEmpty())text(page,info,15,MINT,12);
         if(count==0){
             LinearLayout intro=column(page,22,true);intro.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -256,8 +347,6 @@ public class Main extends Activity {
             text(intro,"点右下角 ＋ 选择扫码导入，扫描 Google 身份验证器导出的每一张二维码。",15,MUTED,12);
             text(intro,"请保留原账号，直到完成核对。",14,AMBER,14);return;
         }
-        TextView backup=text(page,count+" 个账号    ·    "+(saved==null?"待备份":"已导出 "+saved)+"   ›",14,saved==null?AMBER:MUTED,0);
-        backup.setPadding(0,dp(9),0,dp(8));action(backup,backup.getText()+" 备份与恢复",this::backups);
         EditText search=count>=4?field("搜索服务或账号",false):null;
         LinearLayout list=column(page,3,false);
         if(search!=null)search.addTextChangedListener(new TextWatcher(){

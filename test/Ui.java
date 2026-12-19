@@ -30,7 +30,28 @@ public class Ui {
   click("添加账号");click("手动添加");a.onBackPressed();click("添加账号");click("扫码导入");c.pause().stop();c.restart().start().resume();
   a.onActivityResult(Main.SCAN,-1,new Intent().putExtra("qr",Check.migration(2)));click("保存 2 个新账号");assertEquals(2,a.vault.items.size());
   assertEquals(1,a.scanned.size());click("继续扫码");a.onActivityResult(Main.SCAN,-1,new Intent().putExtra("qr",Check.migration(2)));click("完成核对");assertEquals(2,a.vault.items.size());assertEquals(1,a.scanned.size());
-  click("返回验证码");a.backups();a.dashboard("");a.detail(a.vault.items.get(0));click("返回验证码");
+  click("返回验证码");click("备份与恢复，待备份");click("返回验证码");
+  a.detail(a.vault.items.get(0));click("返回验证码");
+  for(int i=0;i<a.page.getChildCount();i++)if(a.page.getChildAt(i) instanceof TextView){
+   String label=((TextView)a.page.getChildAt(i)).getText().toString();
+   assertFalse(label.contains("我的验证码")||label.contains("个账号"));
+  }
+  class MemoryKeys implements DeviceAccess.Keys {
+   javax.crypto.SecretKey key;
+   public javax.crypto.SecretKey create(){return key=new javax.crypto.spec.SecretKeySpec(Vault.rand(32),"AES");}
+   public javax.crypto.SecretKey get(){return key;}
+   public void remove(){key=null;}
+  }
+  MemoryKeys keys=new MemoryKeys();
+  a.access=new DeviceAccess(a.getSharedPreferences("local_access",0),keys);
+  assertFalse(a.access.automatic());byte[] old=a.store.readFully();
+  click("设置");click("使用密码");click("取消");assertFalse(a.access.automatic());
+  click("使用密码");fill("invalid");click("确认关闭");idle();assertFalse(a.access.automatic());assertNull(keys.key);
+  fill("simulation-only");click("确认关闭");idle();assertTrue(a.access.automatic());assertNotNull(keys.key);
+  assertArrayEquals(old,a.store.readFully());
+  c.pause().stop();assertNull(a.vault);c.restart().start().resume();idle();assertTrue(a.home);assertEquals(2,a.vault.items.size());
+  click("设置");click("使用密码");fill("simulation-only");click("确认开启");idle();assertFalse(a.access.automatic());assertNull(keys.key);
+  assertArrayEquals(old,a.store.readFully());click("返回验证码");
   c.pause().stop();assertNull(a.vault);c.restart().start().resume();fill("simulation-only");click("用主密码解锁");idle();assertEquals(2,a.vault.items.size());
   c.pause().stop().destroy();
  }
