@@ -1,8 +1,14 @@
-# 星钥 · Xingyao 1.2.0
+# 星钥 · Xingyao 1.3.0
 
 Android 离线 TOTP 验证器。支持 Google 身份验证器多页迁移、原始 otpauth 二维码、本机图片识别、手动添加和 Aegis 格式加密备份。没有网络权限。支持 Android 8.0 及以上。
 
 [使用与升级指南](Guide.md) · [验证记录](Checks.md)
+
+## 1.3.0 更新
+
+- 设置增加“使用密码”开关。默认开启，切换前用主密码验证当前保险库。免密模式以独立的 AndroidKeyStore AES-GCM 密钥保护本机的主密钥副本，启用前先尝试解密。重新开启时移除免密副本与设备密钥。导出备份的格式和主密码均不改变。
+- 免密时打开应用即可查看验证码，任何能使用已解锁手机的人均可查看。指纹验证与手动锁定暂停，关闭免密后恢复。设备密钥失效时回到主密码解锁。
+- 顶栏增加备份图标及待备份圆点。首页移除标题和账号数，紧凑化密码输入区，应用图标改用与启动页一致的星轨图案。
 
 ## 1.2.0 更新
 
@@ -12,7 +18,7 @@ Android 离线 TOTP 验证器。支持 Google 身份验证器多页迁移、原�
 
 仅作个人辅助备份，未经独立安全审计。请保留原验证器和恢复代码。请勿把真实迁移码、保险库、签名文件或私密截图放入仓库或 Issue。
 
-设备解锁只在用户主动开启时生效。AndroidKeyStore 内的 AES-GCM 密钥需要每次使用时重新验证，Android 9 及以上走 BiometricPrompt、Android 8 走 FingerprintManager。设备仅额外保存被此密钥加密的主密钥，不持久化指纹或明文主密码。启用后系统允许的强生物特征均可能用于解锁。可迁移的文件继续使用原密码槽。
+指纹解锁只在用户主动开启且密码保护启用时生效。AndroidKeyStore 内的指纹专用 AES-GCM 密钥需要每次使用时重新验证，Android 9 及以上走 BiometricPrompt、Android 8 走 FingerprintManager。设备仅额外保存被此密钥加密的主密钥，不持久化指纹或明文主密码。启用后系统允许的强生物特征均可能用于解锁。可迁移的文件继续使用原密码槽。
 
 ## 构建
 
@@ -28,7 +34,7 @@ export PASSFILE="$PWD/signing/pass"
 sh Xingyao/build.sh
 ```
 
-脚本核对依赖 SHA-256，用 aapt2、javac、D8、zipalign 和 apksigner 生成 `Xingyao-1.2.0.apk`。签名不同的包不能直接覆盖安装。任何换包操作前请先验证加密备份。无网络权限，无远程服务。扫码使用 ZXing Core 3.5.3，密码派生使用 Will Glozer 的 com.lambdaworks scrypt 1.4.0 的纯 Java 入口，APK 不含 native 库。许可见 `assets/`。
+脚本核对依赖 SHA-256，用 aapt2、javac、D8、zipalign 和 apksigner 生成 `Xingyao-1.3.0.apk`。签名不同的包不能直接覆盖安装。任何换包操作前请先验证加密备份。无网络权限，无远程服务。扫码使用 ZXing Core 3.5.3，密码派生使用 Will Glozer 的 com.lambdaworks scrypt 1.4.0 的纯 Java 入口，APK 不含 native 库。许可见 `assets/`。
 
 ## 运行核心测试
 
