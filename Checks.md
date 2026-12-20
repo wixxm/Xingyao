@@ -1,8 +1,26 @@
-# 星钥 1.4.0 验收记录
+# 星钥 1.4.0 · 安装包校验与测试
+
+[返回首页](README.md) · [正式发布页](https://github.com/wixxm/Xingyao/releases/tag/v1.4.0) · [云端构建](https://github.com/wixxm/Xingyao/actions/runs/50554180771)
+
+## 验证从 GitHub 下载的 APK
+
+将同一版本的 APK 和 `SHA256SUMS` 放在同一目录。Linux 下执行以下命令，第二行需要 Android SDK Build Tools。
+
+```bash
+sha256sum -c SHA256SUMS
+apksigner verify --verbose --print-certs Xingyao-1.4.0.apk
+```
+
+第一步检查文件是否与发布摘要一致。第二步验证签名，请将证书指纹与已信任的历史版本比较。
 
 - 包名 `cn.wikjx.xingyao`，版本号 5，最低 Android 8.0，目标 API 35。APK 为 312069 字节。
-- APK SHA-256 为 `03b14b589344c1b625dc2bde240e1dd1f5180fbda05d9721f10be8a1c58d9341`。
+- APK SHA-256 为 `96fa9dc1757a6a836217dd483684822e76156a94faeaeb8817d7f35bb63abad4`。
 - 签名证书 SHA-256 为 `e3f74bdfbcb2385297519c9eafa0d51b59e3a6d3b66049d78d9eb1077aa69086`，与 1.3.0 一致。ZIP 完整性、zipalign 和 v2/v3 签名检查通过。
+
+> 此处列出 GitHub Release 签名包的 SHA-256。早期本地验收包与正式包的 ZIP 元数据不同，摘要不同。发布时逐项比对了 DEX、清单和资源，内容一致，签名证书相同。已安装本地 1.4.0 的用户无需重复安装。
+
+## 已验证项目
+
 - 仅声明相机、生物识别和旧版指纹权限。图片由系统选择器按单张授权，未声明全相册读取或网络权限。
 - 使用两张合成 Google 格式迁移码，分别包含 10 项和 2 项，倒序、旋转、偏移和第一页缺省索引通过。混合页的 9 项可用，1 项 HOTP 跳过。43 组不同密度、角度、位置、噪声和反色组合通过，最高 2900 字节。空白和不完整帧测试通过。
 - 18 组 RFC 6238 标准向量、1024 种长度的 Base32 往返、错误密码和密文损坏拒绝、1.3.0 版模拟文件读取、模拟设备密钥解锁和备份恢复均通过。

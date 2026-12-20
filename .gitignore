@@ -31,3 +31,7 @@ build/
 local.properties
 testout/
 .DS_Store
+
+# Reviewed project artwork only. Keep all other screenshots and photos ignored.
+!docs/media/orbit.png
+!docs/media/preview.jpg
