@@ -21,9 +21,9 @@ If the repository offers **Report a vulnerability**, use it to report privately.
 
 ## 主密码与设备解锁
 
-- 主密码通过 scrypt（N=32768、r=8、p=1，32 字节随机盐）派生密钥。保险库使用 AES-256-GCM 包装主密钥并加密账号数据。备份采用 Aegis 外层 v1、内层 v3。实现见 [Vault.java](src/cn/wikjx/xingyao/Vault.java)。
-- [指纹解锁](src/cn/wikjx/xingyao/Quick.java) 要求系统逐次认证，设备可以允许其他强生物特征。系统已登记的其他人也可能通过。星钥不持有指纹模板。
-- [免密进入](src/cn/wikjx/xingyao/DeviceAccess.java) 默认关闭。启用后由 Android Keystore 中无需逐次验证的密钥解开本机副本，持有已解锁设备的人可以看到验证码。改回密码保护会移除免密副本及其设备密钥。两种方式均不替代备份密码。
+- 主密码通过 scrypt（N=32768、r=8、p=1，32 字节随机盐）派生密钥。保险库使用 AES-256-GCM 包装主密钥并加密账号数据。备份采用 Aegis 外层 v1、内层 v3。实现见 [Vault.java](app/src/main/java/cn/wikjx/xingyao/Vault.java)。
+- [指纹解锁](app/src/main/java/cn/wikjx/xingyao/Quick.java) 要求系统逐次认证，设备可以允许其他强生物特征。系统已登记的其他人也可能通过。星钥不持有指纹模板。
+- [免密进入](app/src/main/java/cn/wikjx/xingyao/DeviceAccess.java) 默认关闭。启用后由 Android Keystore 中无需逐次验证的密钥解开本机副本，持有已解锁设备的人可以看到验证码。改回密码保护会移除免密副本及其设备密钥。两种方式均不替代备份密码。
 - 默认禁止截屏。关闭保护可能让录屏或屏幕共享包含敏感信息。截屏保护无法阻挡另一台相机、恶意输入法或被控制的系统。
 
 ## 密钥可能已经泄露时
