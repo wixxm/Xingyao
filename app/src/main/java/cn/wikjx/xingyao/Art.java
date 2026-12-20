@@ -10,15 +10,32 @@ final class Art extends View {
     void sparkle(Canvas c,float x,float y,float r){
         Path s=new Path();s.moveTo(x,y-r);s.quadTo(x,y,x+r,y);s.quadTo(x,y,x,y+r);s.quadTo(x,y,x-r,y);s.quadTo(x,y,x,y-r);c.drawPath(s,p);
     }
+    private float progress=1;
+    void reveal(){
+        if(!Motion.enabled(this))return;
+        progress=0;
+        android.animation.ValueAnimator animator=android.animation.ValueAnimator.ofFloat(0,1);
+        animator.setDuration(485);animator.setInterpolator(Motion.OUT);
+        animator.addUpdateListener(v->{progress=(float)v.getAnimatedValue();invalidate();});animator.start();
+    }
     @Override protected void onDraw(Canvas c){
         int d=Math.min(getWidth(),getHeight());c.translate(getWidth()/2f,getHeight()/2f);
-        float z=d/(what.equals("sky")?110f:44f);c.scale(z,z);
+        float z=d/((what.equals("sky")||what.equals("mark"))?110f:44f);c.scale(z,z);
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.9f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setColor(color);
         switch(what){
+            case "mark":
             case "sky":
-                p.setStrokeWidth(.65f);p.setAlpha(65);c.drawCircle(0,0,43,p);c.drawCircle(0,0,32,p);
-                c.rotate(-29);c.drawOval(-54,-22,54,22,p);c.rotate(29);p.setStyle(Paint.Style.FILL);p.setAlpha(255);
-                c.drawCircle(35,-25,2,p);c.drawCircle(-27,17,2.6f,p);sparkle(c,0,0,32);sparkle(c,28,22,7);p.setColor(a.AMBER);sparkle(c,-30,-28,8);break;
+                boolean mini=what.equals("mark");
+                p.setStrokeWidth(mini?3.7f:1.1f);p.setAlpha(mini?164:89);
+                c.drawArc(-43,-43,43,43,-90,360*progress,false,p);
+                if(!mini)c.drawArc(-32,-32,32,32,90,-360*progress,false,p);
+                c.rotate(-29);p.setAlpha(mini?224:173);
+                c.drawArc(-54,-22,54,22,180,360*progress,false,p);c.rotate(29);
+                p.setStyle(Paint.Style.FILL);p.setAlpha(255);
+                float pop=Math.max(0,(progress-.12f)/.88f);
+                c.drawCircle(35,-25,(mini?5:2.7f)*pop,p);c.drawCircle(-27,17,(mini?5:3.1f)*pop,p);
+                sparkle(c,0,0,33*pop);sparkle(c,28,22,8*pop);
+                p.setColor(a.AMBER);sparkle(c,-30,-28,(mini?12:8)*pop);break;
             case "search":c.drawCircle(-2,-2,7,p);line(c,3,3,9,9);break;
             case "clear":line(c,-6,-6,6,6);line(c,6,-6,-6,6);break;
             case "plus":p.setStrokeWidth(2.4f);line(c,-9,0,9,0);line(c,0,-9,0,9);break;

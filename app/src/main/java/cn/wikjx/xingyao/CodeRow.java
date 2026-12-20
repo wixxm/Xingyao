@@ -26,22 +26,26 @@ final class CodeRow extends LinearLayout {
         separator=new View(a);separator.setBackgroundColor(a.rule);addView(separator,-1,Math.max(1,a.dp(1)/2));
         String title=item.issuer.isEmpty()||item.issuer.equals(item.name)?item.name:item.issuer+": "+item.name;
         key=title.toLowerCase(Locale.ROOT);
-        label=a.text(this,title,16,a.WHITE,12);label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        label=a.text(this,title,a.style.density==0?15:16,a.WHITE,8+a.style.density*3);label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         label.setTextDirection(TEXT_DIRECTION_FIRST_STRONG);label.setMaxLines(2);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout line=a.column(this,3,false);line.setOrientation(HORIZONTAL);line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(0,0,0,a.dp(10));line.setLayoutDirection(LAYOUT_DIRECTION_LTR);
-        digits=new TextView(a);digits.setIncludeFontPadding(false);digits.setMaxLines(1);digits.setHorizontallyScrolling(false);digits.setTextDirection(TEXT_DIRECTION_LTR);
-        digits.setTextColor(a.blue);digits.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));digits.setFontFeatureSettings("tnum");
-        digits.setLetterSpacing(.024f);digits.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-        digits.setAutoSizeTextTypeUniformWithConfiguration(14,item.digits==8?36:40,1,TypedValue.COMPLEX_UNIT_SP);
-        line.addView(digits,new LayoutParams(0,a.dp(49),1));
-        dial=new Dial(a,item.period);line.addView(dial,a.dp(36),a.dp(36));
+        line.setPadding(0,0,0,a.dp(6+a.style.density*3));line.setLayoutDirection(LAYOUT_DIRECTION_LTR);
+        digits=new TextView(a);typography(a,digits,item.digits);digits.setTextColor(a.blue);
+        line.addView(digits,new LayoutParams(0,a.dp(a.style.codeHeight()),1));
+        dial=new Dial(a,item.period);line.addView(dial,a.dp(a.style.dialWidth()),a.dp(36));
+    }
+    static void typography(Main a,TextView v,int count){
+        v.setIncludeFontPadding(false);v.setMaxLines(1);v.setHorizontallyScrolling(false);v.setTextDirection(TEXT_DIRECTION_LTR);
+        v.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));v.setFontFeatureSettings("'tnum' 1, 'lnum' 1");
+        v.setLetterSpacing(.032f);v.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        int max=32+a.style.density*6-(count==8?3:0);
+        v.setAutoSizeTextTypeUniformWithConfiguration(12,max,1,TypedValue.COMPLEX_UNIT_SP);
     }
 
     void update(long ms,boolean animate){
         long seconds=ms/1000, next=seconds/token.period;
         int left=token.period-(int)(seconds%token.period);
-        int accent=left<=5&&token.period>5?a.AMBER:a.blue;
+        int accent=token.period<=5?a.blue:left<=2?a.RED:left<=5?a.AMBER:a.blue;
         if(cycle!=next){
             try{
                 String value=token.code(seconds);int split=value.length()/2;
@@ -63,13 +67,27 @@ final class CodeRow extends LinearLayout {
             tint=color;remaining=left;setContentDescription("剩余 "+left+" 秒");invalidate();
         }
         @Override protected void onDraw(Canvas c){
-            float mid=getWidth()*.5f, r=getWidth()*.35f;
-            paint.setColor(tint);paint.setAlpha(28);c.drawCircle(mid,mid,r,paint);
-            boolean smooth=Motion.enabled()&&isShown()&&getLocalVisibleRect(area);
+            Main a=(Main)getContext();int type=a.style.dial;
+            float x=getWidth()*.5f,y=getHeight()*.5f,r=Math.min(x,y)*.68f;
+            paint.setStyle(Paint.Style.FILL);paint.setColor(tint);
+            if(type==2){
+                paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(Typeface.create("sans-serif-medium",0));
+                String label=remaining+"s";paint.setTextSize(a.dp(16));float measured=paint.measureText(label);
+                if(measured>getWidth()-a.dp(2))paint.setTextSize(paint.getTextSize()*(getWidth()-a.dp(2))/measured);
+                c.drawText(label,x,y-(paint.descent()+paint.ascent())*.5f,paint);return;
+            }
+            boolean smooth=Motion.enabled(this)&&isShown()&&!a.away&&getLocalVisibleRect(area);
             float fraction=remaining/(float)period;
             if(smooth)fraction=1f-(System.currentTimeMillis()%(1000L*period))/(period*1000f);
-            paint.setAlpha(255);c.drawArc(mid-r,mid-r,mid+r,mid+r,-90,-360f*fraction,true,paint);
-            if(smooth)postInvalidateDelayed(83);
+            if(type==3){
+                float hh=a.dp(3);paint.setAlpha(42);c.drawRoundRect(0,y-hh,x*2,y+hh,hh,hh,paint);
+                paint.setAlpha(255);c.drawRoundRect(0,y-hh,x*2*fraction,y+hh,hh,hh,paint);
+            }else{
+                if(type==1){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(a.dp(3));paint.setStrokeCap(Paint.Cap.ROUND);}
+                paint.setAlpha(34);c.drawCircle(x,y,r,paint);paint.setAlpha(255);
+                c.drawArc(x-r,y-r,x+r,y+r,-90,-360f*fraction,type==0,paint);
+            }
+            if(smooth)postInvalidateDelayed(100);
         }
     }
 }
