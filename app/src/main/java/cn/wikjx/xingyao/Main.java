@@ -213,7 +213,12 @@ public class Main extends Activity {
         if(searchBox!=null)searchBox.clearFocus();
         shell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         overlay=new FrameLayout(this);root.addView(overlay,-1,-1);detailOpen=detail;
-        overlay.setBackgroundColor(dark?0x9c030a15:0x6109223c);style.obscure(true);
+        if(style.glass&&!dark){
+            int shade=Studio.mix(0xff10263b,blue,.29f);
+            overlay.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0x4811273d,Studio.alpha(shade,99),Studio.alpha(shade,143)}));
+        }else overlay.setBackgroundColor(dark?0x9c030a15:0x6109223c);
+        style.obscure(true);
         overlay.setOnClickListener(v->{if(overlay==v)closeMenu();});
         if(detail)fab.setVisibility(View.INVISIBLE);
         else{fab.bringToFront();fab.setContentDescription("关闭添加菜单");Motion.rotate(fab,45);}

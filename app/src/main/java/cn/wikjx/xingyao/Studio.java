@@ -55,9 +55,10 @@ final class Studio {
     }
     GradientDrawable surface(int radius,boolean floating){
         if(!glass)return a.bg(floating?a.PANEL:a.SOFT,radius);
-        int base=floating?a.PANEL:(a.dark?a.PANEL:a.SOFT);
-        int top=mix(base,0xffffffff,a.dark?.08f:.62f);
-        int end=mix(base,a.blue,a.dark?.085f:.075f);
+        if(!a.dark)return new DayGlass(a,radius,floating);
+        int base=a.PANEL;
+        int top=mix(base,0xffffffff,.08f);
+        int end=mix(base,a.blue,.085f);
         GradientDrawable layer=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
             new int[]{alpha(top,245),alpha(base, floating?238:219),alpha(end,237)});
         layer.setCornerRadius(a.dp(radius));
@@ -146,13 +147,12 @@ final class Studio {
         group("主题颜色   ·   "+PALETTES[theme]);
         LinearLayout colors=a.column(a.page,6,false);colors.setOrientation(LinearLayout.HORIZONTAL);
         for(int i=0;i<(Build.VERSION.SDK_INT>=31?6:5);i++){
-            final int index=i;TextView dot=new TextView(a);dot.setGravity(CENTER);dot.setTextSize(16);
-            dot.setTextColor(a.dark?a.BG:Color.WHITE);dot.setText(i==theme?"✓":(i==5?"◈":""));dot.setSelected(i==theme);
-            dot.setTypeface(Typeface.DEFAULT_BOLD);dot.setTooltipText(PALETTES[i]);
-            FrameLayout wrap=new FrameLayout(a);colors.addView(wrap,new LinearLayout.LayoutParams(0,a.dp(48),1));
-            GradientDrawable circle=a.bg(accent(i),22);if(i==theme)circle.setStroke(a.dp(2),alpha(a.WHITE,65));
-            dot.setBackground(circle);wrap.addView(dot,new FrameLayout.LayoutParams(a.dp(35),a.dp(35),CENTER));
-            a.action(wrap,PALETTES[i],()->{if(index!=theme)selectAt(wrap,"tone",index);});
+            final int index=i;
+            Swatch dot=new Swatch(a,index);
+            colors.addView(dot,new LinearLayout.LayoutParams(0,a.dp(50),1));
+            a.action(dot,PALETTES[index],()->{
+                if(index!=theme && dot.isAttachedToWindow())selectAt(dot,"tone",index);
+            });
         }
         group("验证码布局");segments(a.page,"spacing",DENSITIES,density);
         group("倒计时样式");segments(a.page,"dial",DIALS,dial);
@@ -181,7 +181,7 @@ final class Studio {
         LinearLayout more=card();
         link(more,"版本与更新","浏览器",()->visit("releases"));link(more,"使用指南","浏览器",()->visit("blob/main/Guide.md"));
         link(more,"GitHub 仓库","浏览器",()->visit(""));
-        a.text(a.page,"外部链接由浏览器打开，私有仓库需登录有权限的 GitHub 账号。",13,a.MUTED,9);
+        a.text(a.page,"链接通过外部应用打开。星钥不会自动联网检查更新。",13,a.MUTED,9);
         group("开源组件");a.text(a.page,"ZXing Core 3.5.3 · scrypt 1.4.0\nApache License 2.0",14,a.MUTED,10);
         a.button(a.page,"查看第三方许可",false,this::licenses);
     }
