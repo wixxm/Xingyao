@@ -18,15 +18,21 @@ fetch "$maven/com/lambdaworks/scrypt/1.4.0/scrypt-1.4.0.jar" scrypt.jar 9a82d218
 fetch "$maven/org/json/json/20240303/json-20240303.jar" json.jar 3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed
 unzip -q "$work/platform.zip" -d "$work"
 unzip -q "$work/tools.zip" -d "$work"
-sh build.sh --unsigned
+if [[ -z ${APP_VERSION:-} || -z ${APP_CODE:-} ]]; then
+  python3 scripts/release.py
+  APP_VERSION=$(cat build/version.txt)
+  APP_CODE=$(cat build/code.txt)
+  export APP_VERSION APP_CODE
+fi
+sh scripts/build.sh --unsigned
 cp="$work/app.jar:$work/zxing.jar:$work/scrypt.jar:$work/json.jar:$work/testout"
-javac -encoding UTF-8 -cp "$cp" -d "$work/testout" test/{Check,Upgrade,Dense,Sweep}.java
+javac -encoding UTF-8 -cp "$cp" -d "$work/testout" app/src/test/java/cn/wikjx/xingyao/{Check,Upgrade,Dense,Sweep}.java
 (
   cd "$work"
   for t in Check Upgrade Dense Sweep; do
     java -Xmx512m -cp "$cp" "cn.wikjx.xingyao.$t" sample.json | tee "$t.log"
   done
-  grep -Fxq 'Failure count 0' Sweep.log
+  [[ $(tail -n 1 Sweep.log) == 'Failure count 0' ]]
 )
-git rev-parse HEAD > "$DEST/commit.txt"
-(cd "$DEST" && sha256sum *-unsigned.apk > SHA256SUMS)
+if [[ -e .git ]]; then git rev-parse HEAD > "$DEST/commit.txt"; else echo archive > "$DEST/commit.txt"; fi
+(cd "$DEST" && sha256sum "Xingyao-$APP_VERSION-unsigned.apk" > SHA256SUMS)

@@ -150,7 +150,12 @@ public class Main extends Activity {
         Runnable refresh=()->{boolean on=guard.isChecked();warning.setTextColor(on?MUTED:AMBER);warning.setText(on?"已阻止截屏和录屏，适用于验证码和扫码页面。":"允许截屏和录屏。验证码和扫码画面可能被保存或共享，用完建议重新开启。");
             guard.setTrackTintList(android.content.res.ColorStateList.valueOf(on?MINT:MUTED));guard.setThumbTintList(android.content.res.ColorStateList.valueOf(PANEL));};refresh.run();
         guard.setOnCheckedChangeListener((v,on)->{getSharedPreferences("ui",0).edit().putBoolean("protect_screen",on).apply();LocalImage.apply(this);refresh.run();});
-        button(page,"备份与恢复",false,this::backups);text(page,"星钥  1.4.0    ·    仅本地存储",13,MUTED,24).setGravity(Gravity.CENTER);
+        button(page,"备份与恢复",false,this::backups);
+        String version = "";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
+        text(page,"星钥  " + version + "    ·    仅本地存储",13,MUTED,24).setGravity(Gravity.CENTER);
     }
     FrameLayout closing;
     void showPlus(){

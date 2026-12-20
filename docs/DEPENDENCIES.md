@@ -6,8 +6,8 @@
 
 | 组件 | 版本 | 用途 | 随附许可 |
 | --- | --- | --- | --- |
-| [ZXing Core](https://github.com/zxing/zxing) | 3.5.3 | 离线读取二维码 | [Apache 2.0 及附加声明](../assets/ZXing-LICENSE.txt) |
-| [Will Glozer · scrypt](https://github.com/wg/scrypt) | 1.4.0 | 主密码密钥派生，使用纯 Java 实现 | [Apache 2.0](../assets/scrypt-LICENSE.txt) |
+| [ZXing Core](https://github.com/zxing/zxing) | 3.5.3 | 离线读取二维码 | [Apache 2.0 及附加声明](../app/src/main/assets/ZXing-LICENSE.txt) |
+| [Will Glozer · scrypt](https://github.com/wg/scrypt) | 1.4.0 | 主密码密钥派生，使用纯 Java 实现 | [Apache 2.0](../app/src/main/assets/scrypt-LICENSE.txt) |
 
 下载地址和 SHA-256 固定在 [CI 脚本](../scripts/ci.sh)。Android SDK、JDK、桌面测试用的 org.json 以及本地界面测试用的 JUnit 和 Robolectric 不随 APK 分发。
 
