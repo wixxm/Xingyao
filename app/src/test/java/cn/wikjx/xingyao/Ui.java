@@ -25,6 +25,12 @@ public class Ui {
   assertTrue((a.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0);
   click("设置");click("禁止截屏");assertFalse(LocalImage.protectedScreen(a));assertEquals(0,a.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE);
   click("深色");assertFalse(LocalImage.protectedScreen(a));click("禁止截屏");assertTrue(LocalImage.protectedScreen(a));assertTrue((a.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0);assertTrue(a.dark);click("白天");assertFalse(a.dark);click("跟随系统");assertEquals(0,a.mode);click("返回验证码");
+  click("设置");click("样式与动效");assertTrue(a.inStudio);click("深色");click("OLED 纯黑背景");assertEquals(0xff000000,a.BG);
+  click("极光薄荷");assertEquals(1,a.style.theme);click("紧凑");assertEquals(0,a.style.density);
+  click("数字");assertEquals(2,a.style.dial);click("进度条");assertEquals(3,a.style.dial);click("圆环");assertEquals(1,a.style.dial);
+  click("玻璃效果");assertFalse(a.style.glass);click("玻璃效果");assertTrue(a.style.glass);
+  click("界面动效");assertFalse(Motion.enabled(a.page));click("界面动效");click("触感反馈");assertFalse(a.style.haptics);
+  click("白天");click("返回设置");click("关于星钥");a.onBackPressed();click("返回验证码");
   click("添加账号");assertNotNull(a.overlay);a.onBackPressed();assertNull(a.overlay);
   click("添加账号");click("从图片识别");assertEquals(Main.IMAGE,a.request);a.onActivityResult(Main.IMAGE,0,null);assertNotNull(a.vault);
   click("添加账号");click("手动添加");a.onBackPressed();click("添加账号");click("扫码导入");c.pause().stop();c.restart().start().resume();
@@ -35,12 +41,15 @@ public class Ui {
   CodeRow first=a.rows.get(0),second=a.rows.get(1);
   assertEquals("示例: user0@example.org",first.label.getText().toString());
   first.update(59000L,false);assertEquals("9428 7082",first.digits.getText().toString());
-  assertEquals(1,first.dial.remaining);assertEquals(a.AMBER,first.digits.getCurrentTextColor());
+  assertEquals(1,first.dial.remaining);assertEquals(a.RED,first.digits.getCurrentTextColor());
   first.update(60000L,true);assertEquals(30,first.dial.remaining);assertEquals(a.blue,first.digits.getCurrentTextColor());
   assertEquals(first.token.code(60),first.digits.getText().toString().replace(" ",""));
   assertTrue(second.digits.getText().toString().matches("[0-9]{3} [0-9]{3}"));
+  a.onListScroll(180,20);first.performClick();assertTrue(a.detailOpen);a.onBackPressed();assertNull(a.detailRow);assertTrue(a.home);
+  assertTrue(a.fab.isEnabled());assertEquals(1f,a.fab.getAlpha(),.01f);
+  first.update(55000L,false);assertEquals(a.AMBER,first.digits.getCurrentTextColor());
   a.searchBox.setText("USER1");assertEquals(View.GONE,first.getVisibility());assertEquals(View.VISIBLE,second.getVisibility());
-  second.performClick();assertFalse(a.home);click("返回验证码");assertEquals("USER1",a.searchBox.getText().toString());
+  second.performClick();assertTrue(a.detailOpen);assertNotNull(a.detailRow);click("账号详细信息");assertFalse(a.home);click("返回验证码");assertEquals("USER1",a.searchBox.getText().toString());
   a.searchBox.setText("missing");assertEquals(View.VISIBLE,a.emptyResult.getVisibility());click("清除搜索");
   assertEquals(View.GONE,a.emptyResult.getVisibility());assertEquals(2,a.rows.size());
   for(int i=0;i<3;i++){click("添加账号");assertNotNull(a.overlay);click("关闭添加菜单");assertNull(a.overlay);}
@@ -57,7 +66,7 @@ public class Ui {
    a.shell.layout(0,0,width,height);
    CodeRow sample=a.rows.get(0);assertTrue(sample.digits.getWidth()>0);assertEquals(1,sample.digits.getLineCount());
    assertEquals(9,sample.digits.getLayout().getLineEnd(0));assertEquals(0,sample.digits.getLayout().getEllipsisCount(0));
-   if(pass==0){a.scroll.scrollTo(0,a.dp(220));assertEquals(a.dp(220),a.scroll.getScrollY());a.rows.get(4).performClick();click("返回验证码");}
+   if(pass==0){a.scroll.scrollTo(0,a.dp(220));assertEquals(a.dp(220),a.scroll.getScrollY());a.rows.get(4).performClick();click("账号详细信息");click("返回验证码");}
    else assertEquals(a.dp(220),a.scroll.getScrollY());
   }
   a.vault.items.subList(2,14).clear();a.dashboard("");
@@ -78,6 +87,9 @@ public class Ui {
   click("设置");click("使用密码");fill("simulation-only");click("确认开启");idle();assertFalse(a.access.automatic());assertNull(keys.key);
   assertArrayEquals(old,a.store.readFully());click("返回验证码");
   c.pause().stop();assertNull(a.vault);c.restart().start().resume();fill("simulation-only");click("用主密码解锁");idle();assertEquals(2,a.vault.items.size());
+  a.rows.get(0).performClick();assertTrue(a.detailOpen);
+  a.screen.onReceive(a,new Intent(Intent.ACTION_SCREEN_OFF));
+  assertNull(a.vault);assertNull(a.overlay);assertNull(a.detailRow);assertTrue(a.rows.isEmpty());
   c.pause().stop().destroy();
  }
 }
