@@ -18,6 +18,10 @@ Xingyao requires no sign-in and requests no internet permission. There is no aut
 ## What it supports
 
 - Six- and eight-digit [TOTP](https://www.rfc-editor.org/rfc/rfc6238) with SHA-1, SHA-256 or SHA-512. Standard authenticator QR codes, multi-page Google migration codes, local images and manual setup are supported. HOTP, passkeys, SMS and push approvals are outside the app's scope.
+- Filter by All, Favorites, Work, Personal or your own groups, then search within a group. Long-press an account to star it or select multiple groups. Group metadata is encrypted with the vault. Removing a group keeps its accounts.
+- The app matches 43 bundled service icons offline and uses a colored initial for other services.
+- Tap an account to copy the current code as digits only. Long-press to open its details without copying. Clipboard cleanup at expiry or after 30 seconds is best effort. Keyboards may keep a history.
+- Choose **设置 → 安全与隐私 → 修改主密码** and enter the current password to change it. Re-enable biometric or password-free access if needed. Export and verify a new backup. Older files still require the password used at export.
 - Searchable codes with a time indicator, light and dark themes, optional biometric unlock and screenshot protection. Disabling the app password lets anyone with access to your unlocked device see the codes.
 - Encrypted [Aegis Vault](https://github.com/beemdevelopment/Aegis/blob/master/docs/vault.md) format. Restore is designed for files exported by Xingyao. Compatibility with other apps' exports varies. Choosing cloud storage in the system file picker may sync the file via that provider.
 

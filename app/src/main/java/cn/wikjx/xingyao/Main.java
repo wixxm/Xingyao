@@ -25,6 +25,7 @@ public class Main extends Activity {
     boolean home, away, working; int epoch, request; long until;
         FrameLayout root,overlay;View fab,splash;Quick quick;int mode;boolean dark, autoPrompt;
     DeviceAccess access;
+    CodeClipboard codes;
     void passwordSetting(){
         LinearLayout card=column(page,8,true);
         boolean on=!access.automatic();
@@ -33,9 +34,10 @@ public class Main extends Activity {
         toggle.setTypeface(Typeface.DEFAULT_BOLD);toggle.setMinHeight(dp(48));
         toggle.setFilterTouchesWhenObscured(true);toggle.setChecked(on);
         toggle.setTrackTintList(android.content.res.ColorStateList.valueOf(on?MINT:MUTED));
-        toggle.setThumbTintList(android.content.res.ColorStateList.valueOf(PANEL));
+        toggle.setThumbTintList(android.content.res.ColorStateList.valueOf(dark?Color.WHITE:PANEL));
         add(card,toggle,0);
         text(card,on?"打开星钥时验证主密码或指纹。":"打开星钥时直接显示验证码，指纹验证已暂停。备份仍需主密码。",14,on?MUTED:AMBER,4);
+        style.link(card,"修改主密码","",()->new PasswordChange(this));
         toggle.setOnCheckedChangeListener((v,checked)->{
             if(checked==on)return;
             toggle.setChecked(on);
@@ -51,7 +53,7 @@ public class Main extends Activity {
         Runnable submit=()->{
             if(working)return;
             if(confirm.length()==0){message("请输入原主密码");return;}
-            char[] password=new char[confirm.length()];confirm.getText().getChars(0,password.length,password,0);confirm.setText("");
+            char[] password=takePassword(confirm);
             int rev=epoch;working=true;message("正在验证…");
             IO.execute(()->{
                 Vault temp=null;byte[] contents=null;
@@ -128,7 +130,11 @@ public class Main extends Activity {
     }
     void finishSplash(){if(splash!=null){View old=splash;splash=null;root.removeView(old);old.animate().cancel();}maybePrompt();}
     void maybePrompt(){if(autoPrompt&&splash==null&&hasWindowFocus()&&!away&&vault==null&&!access.automatic()&&quick.enabled()&&exists()&&!working){autoPrompt=false;quick.start(false);}}
-    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus&&quick!=null)maybePrompt();}
+    @Override public void onWindowFocusChanged(boolean focus){
+        super.onWindowFocusChanged(focus);
+        if(focus&&codes!=null)codes.clearExpired();
+        if(focus&&quick!=null)maybePrompt();
+    }
     Studio style;
     Runnable panelBack;
     String installed(){
@@ -161,8 +167,6 @@ public class Main extends Activity {
     }
     void backPanel(){if(panelBack!=null)panelBack.run();else returnHome();}
     FrameLayout closing;
-    boolean detailOpen;
-    CodeRow detailRow;
     final Runnable restorePlus=()->{
         if(fab==null||!home||overlay!=null)return;
         fab.setEnabled(true);
@@ -194,11 +198,10 @@ public class Main extends Activity {
     void closeMenu(){dismissMenu(true);}
     void dismissMenu(boolean animate){
         discardClosing();if(overlay==null)return;
-        FrameLayout old=overlay;overlay=null;boolean sensitive=detailOpen;
-        detailOpen=false;detailRow=null;style.obscure(false);
+        FrameLayout old=overlay;overlay=null;style.obscure(false);
         shell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         if(fab!=null){fab.setVisibility(View.VISIBLE);fab.setContentDescription("添加账号");Motion.rotate(fab,0);}
-        if(sensitive||!animate||!Motion.enabled(old)){root.removeView(old);return;}
+        if(!animate||!Motion.enabled(old)){root.removeView(old);return;}
         closing=old;old.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         old.setOnTouchListener((v,e)->true);
         View tray=old.getChildAt(0);tray.animate().cancel();
@@ -206,13 +209,13 @@ public class Main extends Activity {
         old.animate().cancel();old.animate().alpha(0).setStartDelay(0).setDuration(160).setInterpolator(Motion.IN)
            .withEndAction(()->{if(closing==old){root.removeView(old);closing=null;}}).start();
     }
-    LinearLayout popover(boolean detail){
+    LinearLayout popover(){
         discardClosing();handler.removeCallbacks(restorePlus);
         fab.animate().cancel();fab.setEnabled(true);fab.setAlpha(1);fab.setTranslationY(0);
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(scroll.getWindowToken(),0);
         if(searchBox!=null)searchBox.clearFocus();
         shell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        overlay=new FrameLayout(this);root.addView(overlay,-1,-1);detailOpen=detail;
+        overlay=new FrameLayout(this);root.addView(overlay,-1,-1);
         if(style.glass&&!dark){
             int shade=Studio.mix(0xff10263b,blue,.29f);
             overlay.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -220,17 +223,16 @@ public class Main extends Activity {
         }else overlay.setBackgroundColor(dark?0x9c030a15:0x6109223c);
         style.obscure(true);
         overlay.setOnClickListener(v->{if(overlay==v)closeMenu();});
-        if(detail)fab.setVisibility(View.INVISIBLE);
-        else{fab.bringToFront();fab.setContentDescription("关闭添加菜单");Motion.rotate(fab,45);}
+        fab.bringToFront();fab.setContentDescription("关闭添加菜单");Motion.rotate(fab,45);
         ScrollView tray=new ScrollView(this);tray.setVerticalScrollBarEnabled(false);
-        int max=dp(detail?480:235);int available=root.getWidth()-root.getPaddingLeft()-root.getPaddingRight()-dp(32);
-        FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(available>0?Math.min(available,max):-1,-2,Gravity.BOTTOM|(detail?Gravity.CENTER_HORIZONTAL:Gravity.END));
-        p.setMargins(dp(16),dp(8),dp(16),dp(detail?16:88));overlay.addView(tray,p);
+        int max=dp(235);int available=root.getWidth()-root.getPaddingLeft()-root.getPaddingRight()-dp(32);
+        FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(available>0?Math.min(available,max):-1,-2,Gravity.BOTTOM|Gravity.END);
+        p.setMargins(dp(16),dp(8),dp(16),dp(88));overlay.addView(tray,p);
         LinearLayout sheet=new LinearLayout(this);sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setPadding(dp(3),dp(2),dp(3),dp(3));sheet.setClickable(true);tray.addView(sheet);
         if(Motion.enabled(overlay)){
             overlay.setAlpha(0);overlay.animate().alpha(1).setDuration(160).start();
-            Motion.enter(tray,0,dp(detail?45:22),0,235);
+            Motion.enter(tray,0,dp(22),0,235);
         }
         return sheet;
     }
@@ -246,43 +248,11 @@ public class Main extends Activity {
     }
     void menu(){
         if(!home||overlay!=null||working)return;
-        LinearLayout sheet=popover(false);
+        LinearLayout sheet=popover();
         option(sheet,"file","从备份导入",this::pick,3);
         option(sheet,"edit","手动添加",this::manual,2);
         option(sheet,"photo","从图片识别",this::pickImage,1);
         option(sheet,"scan","扫码导入",this::scan,0);
-    }
-    void account(Token t){
-        if(!home||overlay!=null||working)return;
-        style.feel(root);
-        LinearLayout sheet=popover(true);sheet.setBackground(style.surface(27,true));
-        sheet.setPadding(dp(20),0,dp(20),dp(20));
-        View handle=new View(this);handle.setBackground(bg(Studio.alpha(MUTED,110),4));
-        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(40),dp(5));hp.gravity=Gravity.CENTER;hp.topMargin=dp(13);hp.bottomMargin=dp(6);
-        sheet.addView(handle,hp);
-        View frame=(View)sheet.getParent();
-        sheet.setOnTouchListener(new View.OnTouchListener(){
-            float origin;
-            public boolean onTouch(View v,MotionEvent ev){
-                if(ev.getActionMasked()==MotionEvent.ACTION_DOWN){
-                    if(frame.getScrollY()>0)return false;
-                    origin=ev.getRawY();frame.animate().cancel();frame.setAlpha(1);
-                    if(ev.getY()<dp(44))v.getParent().requestDisallowInterceptTouchEvent(true);
-                    return true;
-                }
-                float delta=Math.max(0,ev.getRawY()-origin);
-                if(ev.getActionMasked()==MotionEvent.ACTION_MOVE)frame.setTranslationY(delta);
-                else if(ev.getActionMasked()==MotionEvent.ACTION_UP&&delta>dp(52))closeMenu();
-                else if(Motion.enabled(frame))frame.animate().translationY(0).setDuration(120).start();else frame.setTranslationY(0);
-                return true;
-            }
-        });
-        detailRow=new CodeRow(this,t);detailRow.setFocusable(false);detailRow.label.setMaxLines(8);detailRow.separator.setVisibility(View.GONE);
-        detailRow.update(System.currentTimeMillis(),false);sheet.addView(detailRow,-1,-2);
-        text(sheet,"TOTP   ·   "+t.algo+"   ·   "+t.digits+" 位   ·   "+t.period+" 秒",14,MUTED,3);
-        FrameLayout owner=overlay;
-        button(sheet,"账号详细信息",false,()->{if(overlay==owner){dismissMenu(false);detail(t);}});
-        button(sheet,"关闭",true,()->{if(overlay==owner)closeMenu();});
     }
     void pickImage(){launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").putExtra(Intent.EXTRA_LOCAL_ONLY,true),IMAGE);}
     void importImage(Uri uri){
@@ -307,7 +277,6 @@ public class Main extends Activity {
             if(!home||away||rows.isEmpty())return;
             long now=System.currentTimeMillis();
             for(CodeRow row:rows)if(row.getVisibility()==View.VISIBLE)row.update(now,overlay==null);
-            if(detailRow!=null)detailRow.update(now,true);
             handler.postDelayed(this,1006-System.currentTimeMillis()%1000);
         }
     };
@@ -331,12 +300,6 @@ public class Main extends Activity {
         t.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x33ffffff),main?style.tint(16):style.surface(16,false),null));
         Motion.press(t,.977f);t.setOnClickListener(v->{if(!working){style.feel(v);fn.run();}});t.setFocusable(true);t.setFilterTouchesWhenObscured(true);return t;
     }
-    void pair(LinearLayout b,String a,Runnable x,String z,Runnable y){
-        LinearLayout row=column(b,0,false);row.setOrientation(LinearLayout.HORIZONTAL);
-        TextView l=button(row,a,false,x),r=button(row,z,false,y);
-        LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)l.getLayoutParams();p.width=0;p.weight=1;p.rightMargin=dp(5);
-        p=(LinearLayout.LayoutParams)r.getLayoutParams();p.width=0;p.weight=1;p.leftMargin=dp(5);
-    }
     EditText field(String hint,boolean secret){
         EditText t=new EditText(this);t.setHint(hint);t.setHintTextColor(MUTED);t.setTextColor(WHITE);t.setTextSize(16);
         t.setBackground(style.surface(15,true));
@@ -354,7 +317,7 @@ public class Main extends Activity {
         if(header!=null){shell.removeView(header);header=null;}
         if(page!=null)page.animate().cancel();
         searchBox=null;accountList=null;emptyResult=null;clearSearch=null;rows.clear();
-        if(vault==null){previousFilter="";previousY=0;}
+        if(vault==null){previousFilter="";previousY=0;groups.selected=Groups.ALL;}
         scroll.setBackgroundColor(main&&!dark?0xffffffff:BG);
         quick.cancel();handler.removeCallbacks(tick);home=false;status=null;
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(scroll.getWindowToken(),0);
@@ -394,7 +357,7 @@ public class Main extends Activity {
     }
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);LocalImage.apply(this);
-        style=new Studio(this);
+        style=new Studio(this);codes=new CodeClipboard(this);
         access=new DeviceAccess(getSharedPreferences("local_access",0),new DeviceAccess.SystemKeys());
         quick=new Quick(this);root=new FrameLayout(this);shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);
         root.addView(shell,-1,-1);scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -424,6 +387,12 @@ public class Main extends Activity {
         store.finishWrite(out);if(!Arrays.equals(data,store.readFully()))throw new IOException();
         getSharedPreferences("backup",0).edit().remove("when").apply();
     }
+    static char[] takePassword(EditText input){
+        char[] pass=new char[input.length()];input.getText().getChars(0,pass.length,pass,0);input.setText("");return pass;
+    }
+    static boolean validPassword(CharSequence value){
+        return value.length()>=12&&TextUtils.getTrimmedLength(value)>0;
+    }
     void login(){
         boolean first=!exists();
         if(!first&&access.automatic()){begin("","");return;}
@@ -437,7 +406,7 @@ public class Main extends Activity {
         EditText one=field(first?"设置主密码，至少 12 个字符":"输入主密码",true),two=first?field("再输一次主密码",true):null;
         feedback();Runnable go=()->{
             if(working)return;
-            if(first&&(one.length()<12||one.getText().toString().trim().isEmpty())){message("请使用至少 12 个字符的独立长密码");return;}
+            if(first&&!validPassword(one.getText())){message("请使用至少 12 个字符的独立长密码");return;}
             if(first&&!TextUtils.equals(one.getText(),two.getText())){message("两次密码不一致");return;}
             if(one.length()==0){message("请输入主密码");return;}
             if(first)two.setText("");unlock(one,null,first);
@@ -449,7 +418,7 @@ public class Main extends Activity {
 
     }
     void unlock(EditText input,Uri uri,boolean create){
-        quick.cancel();autoPrompt=false;char[] pass=new char[input.length()];input.getText().getChars(0,pass.length,pass,0);input.setText("");
+        quick.cancel();autoPrompt=false;char[] pass=takePassword(input);
         int rev=epoch;boolean merge=vault!=null;working=true;message("正在处理，请稍候…");
         IO.execute(()->{
             Vault temp=null;byte[] raw=null;
@@ -464,8 +433,9 @@ public class Main extends Activity {
                 working=false;
                 if(loaded==null){if(Motion.enabled(input))android.animation.ObjectAnimator.ofFloat(input,View.TRANSLATION_X,0,dp(-6),dp(5),dp(-3),0).setDuration(215).start();message(create?"建库失败，请检查可用内存":"密码有误、文件损坏或格式不受支持。原数据未改动。");return;}
                 if(merge){
-                    List<Token> fresh=new ArrayList<>(loaded.items);loaded.items.clear();loaded.erase();
-                    preview(fresh,"已解密备份，共 "+fresh.size()+" 项。合并会保留原有账号。",null);return;
+                    List<Token> fresh=new ArrayList<>(loaded.items);Groups source=new Groups(loaded.groups);
+                    loaded.items.clear();loaded.erase();
+                    preview(fresh,"已解密备份，共 "+fresh.size()+" 项。合并会保留原有账号和分组。",null,source);return;
                 }
                 if(create||uri!=null)try{if(exists())throw new IOException();write(contents);}catch(Exception e){loaded.erase();login();message("无法写入，请检查存储空间后重试");return;}
                 vault=loaded;autoPrompt=false;
@@ -473,6 +443,7 @@ public class Main extends Activity {
             });
         });
     }
+    final GroupPanel groups=new GroupPanel(this);
     LinearLayout shell,header,accountList;
     EditText searchBox;
     TextView emptyResult;
@@ -480,7 +451,7 @@ public class Main extends Activity {
     String previousFilter="";
     int previousY;
     boolean returning;
-    void dashboard(String info){previousFilter="";previousY=0;dashboard(info,"",0);}
+    void dashboard(String info){previousFilter="";previousY=0;groups.selected=Groups.ALL;dashboard(info,"",0);}
     void returnHome(){
         returning=true;
         dashboard("",previousFilter,previousY);
@@ -494,9 +465,10 @@ public class Main extends Activity {
             intro.addView(new Art(this,"sky",MINT),dp(104),dp(104));
             text(intro,"添加首个账号",20,WHITE,12).setGravity(Gravity.CENTER);
             text(intro,"点右下角 ＋ 扫描二维码、选择图片或手动添加账号。",15,MUTED,12);
-            text(intro,"请保留原账号，直到完成核对。",14,AMBER,14);return;
+            text(intro,"请保留原账号，直到完成核对。",14,AMBER,14);
+            button(page,"管理分组",false,groups::manage);return;
         }
-        searchBox=search(filter);
+        searchBox=search(filter);groups.bar();
         accountList=column(page,0,false);
         emptyResult=text(page,"没有匹配的账号",15,MUTED,28);emptyResult.setGravity(Gravity.CENTER);
         buildRows();filterRows(filter);
@@ -539,18 +511,29 @@ public class Main extends Activity {
         clearSearch.setVisibility(filter.isEmpty()?View.GONE:View.VISIBLE);
         scroll.scrollTo(0,0);int matches=0;
         for(CodeRow row:rows){
-            boolean visible=row.key.contains(q);
+            boolean visible=Groups.matches(row.token,groups.selected)&&row.key.contains(q);
             boolean appeared=visible&&row.getVisibility()!=View.VISIBLE;
             row.setVisibility(visible?View.VISIBLE:View.GONE);
             if(appeared&&matches<8)Motion.enter(row,0,dp(4),0,125);
             if(visible){row.separator.setVisibility(matches++==0?View.GONE:View.VISIBLE);row.update(System.currentTimeMillis(),false);}
         }
+        emptyResult.setText(q.isEmpty()&&!groups.selected.isEmpty()?"这里还没有账号\n在「全部」中长按账号即可设置分组":"没有匹配的账号");
         emptyResult.setVisibility(matches==0?View.VISIBLE:View.GONE);
+    }
+    boolean activeRow(View row){
+        return home&&!away&&!working&&vault!=null&&overlay==null&&row.getParent()==accountList&&row.getVisibility()==View.VISIBLE;
     }
     void buildRows(){
         for(Token item:vault.items){
             CodeRow row=new CodeRow(this,item);rows.add(row);accountList.addView(row,-1,-2);
-            row.setOnClickListener(v->{if(!working&&home&&overlay==null&&row.getParent()==accountList)account(item);});
+            row.setHapticFeedbackEnabled(style.haptics);
+            row.setOnClickListener(v->{
+                if(activeRow(v)){style.feel(v);codes.copy(item);}
+            });
+            row.setOnLongClickListener(v->{
+                if(activeRow(v))detail(item);
+                return true;
+            });
         }
         handler.removeCallbacks(tick);handler.postDelayed(tick,1006-System.currentTimeMillis()%1000);
     }
@@ -558,7 +541,7 @@ public class Main extends Activity {
         begin(t.issuer.isEmpty()?"账号详情":t.issuer,t.name);
         text(page,"TOTP   /   "+t.algo+"   /   "+t.digits+" 位   /   "+t.period+" 秒",15,MINT,22);
         text(page,"建议开启手机的自动日期与时间。如果验证码不一致，请先检查系统时间和账号。",15,MUTED,16);
-        button(page,"返回验证码",true,this::returnHome);
+        groups.details(t);
         button(page,"移除此账号",false,()->{
             begin("确认移除？",t.issuer+"  "+t.name);
             text(page,"这只会删除本机的密钥，不会关闭网站的两步验证。请先确认你还有其他登录方式。",16,AMBER,20);
@@ -576,8 +559,9 @@ public class Main extends Activity {
             }catch(Exception e){message("请填写账号和有效的 Base32 密钥。不能用动态验证码代替密钥。");}
         });button(page,"取消",false,()->dashboard(""));
     }
-    boolean commit(ArrayList<Token> next){
-        try{byte[] data=vault.export(next);write(data);vault.items.clear();vault.items.addAll(next);return true;}
+    boolean commit(ArrayList<Token> next){return commit(next,vault.groups);}
+    boolean commit(ArrayList<Token> next,Groups catalog){
+        try{byte[] data=vault.export(next,catalog);write(data);vault.items.clear();vault.items.addAll(next);vault.groups=catalog;return true;}
         catch(Exception e){message("保存失败，请检查空间和账号数量，暂时保留原验证器。");return false;}
     }
     int lastBatch, lastCount;final Set<Integer> scanned=new HashSet<>();
@@ -588,10 +572,11 @@ public class Main extends Activity {
         }catch(Exception e){dashboard("已扫到二维码，但未解析出可用的 TOTP。请在 Google 里分组导出，检查是否包含 HOTP。");}
     }
     boolean contains(List<Token> list,Token t){for(Token x:list)if(x.same(t))return true;return false;}
-    void preview(List<Token> data,String info,Token.Page p){
-        ArrayList<Token> fresh=new ArrayList<>();int matched=0;
-        for(Token t:data){if(contains(vault.items,t)){matched++;continue;}if(!contains(fresh,t))fresh.add(t);}
-        boolean backup=p==null&&info.startsWith("已解密");
+    void preview(List<Token> data,String info,Token.Page p){preview(data,info,p,null);}
+    void preview(List<Token> data,String info,Token.Page p,Groups source){
+        ArrayList<Token> fresh=new ArrayList<>();
+        for(Token t:data)if(!contains(vault.items,t)&&!contains(fresh,t))fresh.add(t);
+        boolean backup=source!=null;
         begin(backup?"备份核对结果":"确认导入",info);
         if(p!=null){
             if(!p.skipped.isEmpty())text(page,"以下项目不会导入，请在原验证器中保留。\n"+TextUtils.join("、",p.skipped),15,AMBER,12);
@@ -603,7 +588,10 @@ public class Main extends Activity {
         }
         text(page,"新增 "+fresh.size()+" 项   ·   已有或重复 "+(data.size()-fresh.size())+" 项",15,MUTED,12);
         feedback();button(page,fresh.isEmpty()?"完成核对":"保存 "+fresh.size()+" 个新账号",true,()->{
-            ArrayList<Token> next=new ArrayList<>(vault.items);next.addAll(fresh);if(!fresh.isEmpty()&&!commit(next))return;
+            ArrayList<Token> next=new ArrayList<>(vault.items);Groups catalog=new Groups(vault.groups);
+            try{for(Token t:fresh)next.add(backup?catalog.merge(t,source):t);}
+            catch(IllegalArgumentException e){message("合并后的分组数量超出上限，请先整理分组。");return;}
+            if(!fresh.isEmpty()&&!commit(next,catalog))return;
             String msg="已新增 "+fresh.size()+" 项。";
             if(p!=null&&!p.skipped.isEmpty())msg+="有 "+p.skipped.size()+" 项未导入，请保留原验证器。";
             if(p!=null&&p.count>1){

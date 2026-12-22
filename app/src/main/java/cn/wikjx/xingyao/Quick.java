@@ -22,10 +22,13 @@ final class Quick {
     boolean busy(){return pending!=null;}
     private KeyStore keys() throws Exception {KeyStore k=KeyStore.getInstance(KS);k.load(null);return k;}
     void cancel(){CancellationSignal s=pending;pending=null;if(s!=null)s.cancel();box=null;}
-    void disable(){
+    boolean reset(){
         cancel();boolean removed=prefs.edit().clear().commit();
         try{keys().deleteEntry(ALIAS);removed=true;}catch(Exception ignored){}
-        a.settings(removed?"已关闭本机指纹解锁":"无法关闭，请重试");
+        return removed;
+    }
+    void disable(){
+        a.settings(reset()?"已关闭本机指纹解锁":"无法关闭，请重试");
     }
     private SecretKey generate() throws Exception {
         KeyGenerator gen=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,KS);
