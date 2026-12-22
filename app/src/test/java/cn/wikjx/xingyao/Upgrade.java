@@ -38,6 +38,12 @@ public class Upgrade {
     byte[] wrapped=v.wrapForDevice(enc);v.items.addAll(a.items);v.items.addAll(b.items);byte[] latest=v.export(v.items);v.erase();
     Cipher dec=Cipher.getInstance("AES/GCM/NoPadding");dec.init(Cipher.DECRYPT_MODE,k,new GCMParameterSpec(128,enc.getIV()));Vault back=Vault.openOnDevice(latest,dec,wrapped);
     expect(back.items.size()==14);expect(back.items.get(0).code(59).equals("94287082"));expect(Vault.open(back.export(back.items),pw).items.size()==14);
+    char[] replacement="new-test-password".toCharArray();
+    byte[] rotated=Vault.changePassword(latest,pw,replacement);
+    expect(Vault.open(rotated,replacement).items.size()==14);
+    dec.init(Cipher.DECRYPT_MODE,k,new GCMParameterSpec(128,enc.getIV()));
+    try{Vault.openOnDevice(rotated,dec,wrapped);throw new AssertionError();}catch(AEADBadTagException expected){}
+    System.out.println("Password change preserves 14 accounts and invalidates previous device access: PASS");
     wrapped[1]^=1;try{dec.init(Cipher.DECRYPT_MODE,k,new GCMParameterSpec(128,enc.getIV()));Vault.openOnDevice(latest,dec,wrapped);throw new AssertionError();}catch(AEADBadTagException expected){}
     System.out.println("1.0 file -> new accounts -> simulated device key -> password backup, altered wrapper rejected: PASS");
  }

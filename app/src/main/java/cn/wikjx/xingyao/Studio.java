@@ -86,11 +86,15 @@ final class Studio {
     void toggle(LinearLayout box,String label,String id,boolean value,Runnable after){
         Switch sw=new Switch(a);sw.setText(label);sw.setTextColor(a.WHITE);sw.setTextSize(16);sw.setMinHeight(a.dp(49));
         sw.setFilterTouchesWhenObscured(true);sw.setChecked(value);a.add(box,sw,0);
-        sw.setTrackTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{a.blue,a.MUTED}));
-        sw.setThumbTintList(ColorStateList.valueOf(a.PANEL));
+        tintSwitch(sw,value);
         sw.setOnCheckedChangeListener((b,on)->{
+            tintSwitch(sw,on);
             prefs.edit().putBoolean(id,on).apply();if(!id.equals("haptics")||on)feel(sw);after.run();
         });
+    }
+    private void tintSwitch(Switch sw,boolean on){
+        sw.setTrackTintList(ColorStateList.valueOf(on?a.blue:a.MUTED));
+        sw.setThumbTintList(ColorStateList.valueOf(a.dark?Color.WHITE:a.PANEL));
     }
     void link(LinearLayout parent,String name,String value,Runnable fn){
         LinearLayout line=a.column(parent,0,false);line.setOrientation(LinearLayout.HORIZONTAL);line.setGravity(CENTER_VERTICAL);
@@ -182,12 +186,12 @@ final class Studio {
         link(more,"版本与更新","浏览器",()->visit("releases"));link(more,"使用指南","浏览器",()->visit("blob/main/Guide.md"));
         link(more,"GitHub 仓库","浏览器",()->visit(""));
         a.text(a.page,"链接通过外部应用打开。星钥不会自动联网检查更新。",13,a.MUTED,9);
-        group("开源组件");a.text(a.page,"ZXing Core 3.5.3 · scrypt 1.4.0\nApache License 2.0",14,a.MUTED,10);
+        group("开源组件");a.text(a.page,"ZXing Core 3.5.3 · scrypt 1.4.0\nApache License 2.0\nSimple Icons 13.21.0 · CC0 1.0\n商标及图标权利归各自权利人所有。",14,a.MUTED,10);
         a.button(a.page,"查看第三方许可",false,this::licenses);
     }
     void licenses(){
         a.begin("第三方许可","");a.panelBack=this::about;
-        for(String f:new String[]{"ZXing-LICENSE.txt","scrypt-LICENSE.txt"}){
+        for(String f:new String[]{"ZXing-LICENSE.txt","scrypt-LICENSE.txt","Simple-Icons-LICENSE.txt","Simple-Icons-DISCLAIMER.txt"}){
             try(java.util.Scanner s=new java.util.Scanner(a.getAssets().open(f),"UTF-8")){
                 group(f);a.text(a.page,s.useDelimiter("\\A").next(),13,a.WHITE,12);
             }catch(Exception e){a.text(a.page,"许可文件无法打开",14,a.MUTED,9);}

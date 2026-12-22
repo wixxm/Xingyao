@@ -11,6 +11,8 @@ import org.json.*;
 final class Token {
     final String name, issuer, algo, id;
     final int digits, period;
+    final boolean favorite;
+    final Set<String> groups;
     final byte[] key;
     static final String B32="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     static void check(boolean ok) { if(!ok) throw new IllegalArgumentException(); }
@@ -34,12 +36,21 @@ final class Token {
     }
     static String label(String s) {return s.replaceAll("[\\p{Cc}\\p{Cf}]","").trim();}
     Token(String org,String who,byte[] k,String a,int d,int p) {
-        id=UUID.randomUUID().toString(); issuer=label(org); who=label(who);
+        this(org,who,k,a,d,p,UUID.randomUUID().toString(),false,Collections.emptySet());
+    }
+    private Token(String org,String who,byte[] k,String a,int d,int p,String uuid,boolean star,Set<String> membership) {
+        id=uuid;favorite=star;groups=Collections.unmodifiableSet(new LinkedHashSet<>(membership));
+        issuer=label(org); who=label(who);
         if(!issuer.isEmpty() && who.startsWith(issuer+":"))who=who.substring(issuer.length()+1).trim();
         name=who.isEmpty()?issuer:who; key=k; digits=d; period=p; algo=a.toUpperCase(Locale.ROOT).replace("-","");
         check(name.length()>0 && name.length()<=256 && issuer.length()<=256 && k.length>0 && k.length<=1024);
         check(algo.matches("SHA(1|256|512)") && (d==6||d==8) && p>=1 && p<=86400);
     }
+    private Token(Token t,boolean star,Set<String> membership){
+        id=t.id;issuer=t.issuer;name=t.name;algo=t.algo;digits=t.digits;period=t.period;key=t.key;
+        favorite=star;groups=Collections.unmodifiableSet(new LinkedHashSet<>(membership));
+    }
+    Token classified(boolean star,Set<String> membership){return new Token(this,star,membership);}
     boolean same(Token t){return Arrays.equals(key,t.key)&&algo.equals(t.algo)&&digits==t.digits&&period==t.period;}
     String code(long seconds) throws Exception {
         Mac m=Mac.getInstance("Hmac"+algo); m.init(new SecretKeySpec(key,m.getAlgorithm()));
@@ -50,12 +61,16 @@ final class Token {
     JSONObject json() throws Exception {
         JSONObject info=new JSONObject().put("secret",encode(key)).put("algo",algo).put("period",period).put("digits",digits);
         return new JSONObject().put("type","totp").put("uuid",id).put("name",name).put("issuer",issuer)
-            .put("note","").put("favorite",false).put("groups",new JSONArray()).put("icon",JSONObject.NULL)
+            .put("note","").put("favorite",favorite).put("groups",new JSONArray(groups)).put("icon",JSONObject.NULL)
             .put("icon_mime",JSONObject.NULL).put("icon_hash",JSONObject.NULL).put("info",info);
     }
     static Token from(JSONObject o) throws Exception {
         check(o.getString("type").equals("totp")); JSONObject i=o.getJSONObject("info");
-        return new Token(o.getString("issuer"),o.getString("name"),decode(i.getString("secret")),i.getString("algo"),i.getInt("digits"),i.getInt("period"));
+        Set<String> membership=new LinkedHashSet<>();JSONArray list=o.optJSONArray("groups");
+        if(list!=null)for(int j=0;j<list.length();j++)membership.add(list.getString(j));
+        String uuid=o.optString("uuid","");
+        if(uuid.isEmpty())uuid=UUID.randomUUID().toString();
+        return new Token(o.getString("issuer"),o.getString("name"),decode(i.getString("secret")),i.getString("algo"),i.getInt("digits"),i.getInt("period"),uuid,o.optBoolean("favorite",false),membership);
     }
     static String url(String s) throws Exception {return URLDecoder.decode(s.replace("+","%2B"),"UTF-8");}
     static final class Page {
